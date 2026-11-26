@@ -6065,7 +6065,7 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
             )
           })()}
           {isView && isPedido && row && (
-            <div className="grid min-w-0 gap-3 sm:col-span-2 md:grid-flow-row-dense md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+            <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 sm:col-span-2 md:grid-flow-row-dense md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
               {(() => {
                 const badge = (text: string, ok: boolean, warn = false) => (
                   <span
@@ -6103,21 +6103,77 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
                 const history = loadOrders().find((order) => order.id === String(row[0]))?.history ?? []
                 return (
                   <>
-                    <div className="flex flex-wrap items-center gap-3 rounded-2xl px-4 py-3 md:col-span-2" style={{ background: t.cardAlt }}>
-                      <span className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl" style={{ background: `${C.mustard}14`, color: C.mustard }}>
-                        {Ico.orders}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <div className="break-words text-base font-semibold" style={{ color: t.text }}>{String(row[0])}</div>
-                        <div className="break-words text-xs" style={{ color: t.muted }}>{String(row[1] || "Sin cliente")}</div>
+                    <div className="rounded-2xl px-4 py-3 md:col-span-2" style={{ background: t.cardAlt }}>
+                      <div className="flex flex-wrap items-center gap-3">
+                        <span className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl" style={{ background: `${C.mustard}14`, color: C.mustard }}>
+                          {Ico.orders}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                            <span className="break-words text-base font-semibold" style={{ color: t.text }}>{String(row[0])}</span>
+                            {badge(`Pago: ${panelPaymentLabel(String(row[8] || "Pendiente"))}`, String(row[8]) === "Pagado", String(row[8]) === "Rechazado")}
+                            {/* The client sent a proof the app didn't recognize as a transfer: seen before scrolling to it */}
+                            {loadOrders().find((order) => order.id === String(row[0]))?.proofs?.at(-1)?.doubtful &&
+                              badge("⚠ Comprobante dudoso", false, true)}
+                          </div>
+                          <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs" style={{ color: t.muted }}>
+                            <span className="font-semibold" style={{ color: t.text }}>{String(row[1] || "Sin cliente")}</span>
+                            {/* Modality isn't shown: it follows the type and payment method by itself */}
+                            {[String(row[3] ?? ""), String(row[4] ?? ""), row[9] ? `Producción ${String(row[9]).toLowerCase()}` : ""]
+                              .filter(Boolean)
+                              .map((part) => (
+                                <span key={part}>· {part}</span>
+                              ))}
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <div className="text-[11px]" style={{ color: t.muted }}>Total</div>
+                          <div className="text-xl font-semibold tabular-nums" style={{ color: C.mustard }}>{fmt(total)}</div>
+                        </div>
                       </div>
-                      <div className="flex flex-wrap gap-1.5">
-                        {badge(String(row[7] || "Recibido"), ["Entregado"].includes(String(row[7])), String(row[7]) === "Cancelado")}
-                        {badge(`Pago: ${panelPaymentLabel(String(row[8] || "Pendiente"))}`, String(row[8]) === "Pagado", String(row[8]) === "Rechazado")}
-                        {/* The client sent a proof the app didn't recognize as a transfer: seen before scrolling to it */}
-                        {loadOrders().find((order) => order.id === String(row[0]))?.proofs?.at(-1)?.doubtful &&
-                          badge("⚠ Comprobante dudoso", false, true)}
-                      </div>
+                      {/* Where the order is: the steps it went through, the current one, and the ones ahead */}
+                      {(() => {
+                        const current = String(row[7] || "Recibido")
+                        const steps = [...(current === "Por confirmar" ? ["Por confirmar"] : []), ...ORDER_STEPS]
+                        const at = steps.indexOf(current)
+                        if (current === "Cancelado")
+                          return (
+                            <div className="mt-3 rounded-xl px-3 py-2 text-center text-xs font-bold" style={{ background: `${C.red}12`, color: C.red }}>
+                              Pedido cancelado
+                            </div>
+                          )
+                        return (
+                          <ol className="mt-3 flex items-start" aria-label={`Estado del pedido: ${current}`}>
+                            {steps.map((step, index) => {
+                              const done = index < at
+                              const now = index === at
+                              const color = done || now ? (current === "Entregado" ? "#2E7D60" : C.mustard) : t.border
+                              return (
+                                <li key={step} className="relative flex min-w-0 flex-1 flex-col items-center gap-1">
+                                  {index > 0 && (
+                                    <span aria-hidden="true" className="absolute right-1/2 top-[9px] h-0.5 w-full -translate-x-[10px]" style={{ background: index <= at ? color : t.border }} />
+                                  )}
+                                  <span
+                                    className="relative z-[1] flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-bold"
+                                    style={{
+                                      background: done || now ? color : t.card,
+                                      color: done || now ? "#fff" : t.muted,
+                                      border: `2px solid ${color}`,
+                                      boxShadow: now ? `0 0 0 4px ${color}26` : undefined,
+                                    }}
+                                  >
+                                    {done || (now && current === "Entregado") ? "✓" : index + 1}
+                                  </span>
+                                  {/* On a phone only the current step keeps its name (five would collide) */}
+                                  <span className={`truncate px-0.5 text-center text-[11px] ${now ? "" : "hidden sm:block"}`} style={{ color: now ? t.text : t.muted, fontWeight: now ? 700 : 500 }}>
+                                    {step}
+                                  </span>
+                                </li>
+                              )
+                            })}
+                          </ol>
+                        )
+                      })()}
                     </div>
                     {(() => {
                       const request = loadOrders().find((order) => order.id === String(row[0]))?.returnRequest
@@ -6131,19 +6187,14 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
                         </div>
                       ) : null
                     })()}
-                    {/* Modality isn't shown: it follows the type and payment method by itself */}
-                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:col-start-1">
-                      {info("Tipo de pedido", String(row[3] ?? ""))}
-                      {info("Método de pago", String(row[4] ?? ""))}
-                      {info("Producción", String(row[9] ?? ""))}
-                    </div>
+                    <div className="flex min-w-0 flex-col gap-3">
                     {(() => {
                       // Who receives it: may be someone other than the account that ordered
                       const o = loadOrders().find((order) => order.id === String(row[0]))
                       if (!o || !(o.nombre || o.telefono || o.direccion)) return null
                       const other = !!o.nombre && o.nombre.trim().toLowerCase() !== String(row[1] ?? "").trim().toLowerCase()
                       return (
-                        <div className="rounded-2xl px-4 py-3 md:col-start-1" style={{ border: `1px solid ${t.border}` }}>
+                        <div className="rounded-2xl px-4 py-3" style={{ border: `1px solid ${t.border}` }}>
                           <div className="flex flex-wrap items-center gap-2">
                             {title("Recibe el pedido")}
                             {other && (
@@ -6152,17 +6203,22 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
                               </span>
                             )}
                           </div>
-                          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                            {info("Nombre", o.nombre || "")}
-                            {info("Teléfono", o.telefono || "")}
-                            {o.tipoEntrega === "domicilio"
-                              ? info("Dirección", [o.direccion, o.barrio].filter(Boolean).join(" · "))
-                              : info("Entrega", "Recoge en el local")}
+                          <div className="grid gap-x-4 gap-y-1.5 text-sm sm:grid-cols-[auto_minmax(0,1fr)]">
+                            {[
+                              [Ico.user, o.nombre || "—"],
+                              [Ico.phone, o.telefono || "—"],
+                              [o.tipoEntrega === "domicilio" ? Ico.mapPin : Ico.orders, o.tipoEntrega === "domicilio" ? [o.direccion, o.barrio].filter(Boolean).join(" · ") || "—" : "Recoge en el local"],
+                            ].map(([icon, value], index) => (
+                              <div key={index} className={`flex min-w-0 items-start gap-2 ${index === 2 ? "sm:col-span-2" : ""}`}>
+                                <span className="mt-0.5 flex h-4 w-4 flex-shrink-0 items-center justify-center [&>svg]:h-4 [&>svg]:w-4" style={{ color: C.mustard }}>{icon}</span>
+                                <span className="min-w-0 break-words" style={{ color: t.text }}>{value}</span>
+                              </div>
+                            ))}
                           </div>
                         </div>
                       )
                     })()}
-                    <div className="rounded-2xl px-4 py-3 md:col-start-1 self-start" style={{ border: `1px solid ${t.border}` }}>
+                    <div className="rounded-2xl px-4 py-3" style={{ border: `1px solid ${t.border}` }}>
                       {title(`Productos (${groups.length})`)}
                       {groups.length ? (
                         <div className={`gap-x-6 ${groups.length > 4 ? "sm:columns-2" : ""}`}>
@@ -6240,8 +6296,29 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
                         <span className="text-lg font-semibold" style={{ color: C.mustard }}>{fmt(total)}</span>
                       </div>
                     </div>
+                    {(comment || productionOrders.length > 0) && (
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        {comment && (
+                          <div className={`rounded-2xl px-4 py-3 ${productionOrders.length ? "" : "sm:col-span-2"}`} style={{ border: `1px solid ${t.border}` }}>
+                            {title("Especificaciones")}
+                            <p className="whitespace-pre-line text-sm [overflow-wrap:anywhere]" style={{ color: t.text }}>{comment}</p>
+                          </div>
+                        )}
+                        {productionOrders.length > 0 && (
+                          <div className={`rounded-2xl px-4 py-3 ${comment ? "" : "sm:col-span-2"}`} style={{ border: `1px solid ${t.border}` }}>
+                            {title("Orden de producción")}
+                            {productionOrders.map((order) => (
+                              <div key={String(order[0])} className="flex items-center justify-between gap-2 text-sm">
+                                <span style={{ color: t.text }}>{String(order[0])}</span>
+                                {badge(String(order[8] || "Recibido"), ["En camino", "Entregado"].includes(String(order[8])), String(order[8]) === "Producto no conforme")}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
                     {history.length > 0 && (
-                      <div className="rounded-2xl px-4 py-3 md:col-start-1 self-start" style={{ border: `1px solid ${t.border}` }}>
+                      <div className="rounded-2xl px-4 py-3 " style={{ border: `1px solid ${t.border}` }}>
                         {title("Historial")}
                         <ol className="relative ml-1.5 border-l pl-4" style={{ borderColor: t.border }}>
                           {[...history].reverse().map((entry, i) => (
@@ -6261,43 +6338,153 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
                         </ol>
                       </div>
                     )}
-                    {(comment || productionOrders.length > 0) && (
-                      <div className="grid content-start gap-3 md:col-start-1 self-start">
-                        {comment && (
-                          <div className="rounded-2xl px-4 py-3" style={{ border: `1px solid ${t.border}` }}>
-                            {title("Especificaciones")}
-                            <p className="whitespace-pre-line text-sm [overflow-wrap:anywhere]" style={{ color: t.text }}>{comment}</p>
-                          </div>
-                        )}
-                        {productionOrders.length > 0 && (
-                          <div className="rounded-2xl px-4 py-3" style={{ border: `1px solid ${t.border}` }}>
-                            {title("Orden de producción")}
-                            {productionOrders.map((order) => (
-                              <div key={String(order[0])} className="flex items-center justify-between gap-2 text-sm">
-                                <span style={{ color: t.text }}>{String(order[0])}</span>
-                                {badge(String(order[8] || "Recibido"), ["En camino", "Entregado"].includes(String(order[8])), String(order[8]) === "Producto no conforme")}
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    )}
+                    </div>
                   </>
                 )
               })()}
-              {row && <div className="md:col-start-2 self-start">{paymentSummary(row)}</div>}
+              <div className="flex min-w-0 flex-col gap-3">
+              {row && paymentSummary(row)}
+              <div className="rounded-2xl px-4 py-3" style={{ border: `1px solid ${t.border}` }}>
+                <h4 className="mb-2 text-[10px] font-bold uppercase tracking-wider" style={{ color: C.mustard, fontFamily: "League Spartan, sans-serif" }}>Gestión del pedido</h4>
+                <div className="grid gap-2.5 sm:grid-cols-2">
+              {(() => {
+                const current = String(row?.[8] || "Pendiente")
+                const next = nextPaymentStatus(current, String(row?.[5] ?? ""))
+                return (
+                  <label className="flex flex-col gap-1.5 text-xs font-semibold" style={{ color: t.text }}>
+                    Estado de pago
+                    <select
+                      value={current}
+                      disabled={!next}
+                      onChange={(event) => setOrderPayment(modal.idx!, event.target.value)}
+                      className="w-full cursor-pointer rounded-lg px-3 py-2 text-sm disabled:cursor-default"
+                      style={{
+                        background: current === "Pagado" ? "rgba(46,125,96,0.10)" : t.card,
+                        color: current === "Pagado" ? "#2E7D60" : t.text,
+                        border: `1px solid ${t.border}`,
+                      }}
+                    >
+                      {[current, ...(next ? [next] : [])].map((status) => (
+                        <option key={status} value={status}>{panelPaymentLabel(status)}</option>
+                      ))}
+                    </select>
+                  </label>
+                )
+              })()}
+              {row && (
+                <label className="flex flex-col gap-1.5 text-xs font-semibold" style={{ color: t.text }}>
+                  Estado del pedido
+                  <select
+                    value={String(row?.[7] ?? "")}
+                    onChange={(e) => setClientOrderStatus(modal.idx!, e.target.value)}
+                    className="w-full rounded-lg px-3 py-2 text-sm"
+                    style={{ background: t.card, color: t.text, border: `1px solid ${t.border}` }}
+                  >
+                    {(() => {
+                      // Every status is listed; the ones already passed show in grey and can't be chosen (it only
+                      // moves forward). Entregado and Cancelado are final.
+                      const flow = [...((Number(row?.[6]) || 0) >= APPROVAL_MIN ? ["Por confirmar"] : []), ...ORDER_STEPS]
+                      const current = String(row?.[7] ?? "")
+                      const at = flow.indexOf(current)
+                      const final = ["Entregado", "Cancelado"].includes(current)
+                      return [...new Set([current, ...flow, "Cancelado"])].filter(Boolean).map((status) => {
+                        const passed = status !== current && (final || (status !== "Cancelado" && flow.indexOf(status) < at))
+                        return (
+                          <option key={status} value={status} disabled={passed} style={passed ? { color: "#9a958c" } : undefined}>
+                            {status}
+                          </option>
+                        )
+                      })
+                    })()}
+                  </select>
+                </label>
+              )}
+                </div>
+                <p className="mt-1.5 text-[11px]" style={{ color: t.muted }}>
+                  {String(row?.[8]) === "Pagado" ? "Pagado: la venta ya quedó registrada." : "Los estados solo avanzan; al pasar el pago a «Pagado» se crea la venta."}
+                  {" "}Su orden de producción y su venta van en el mismo estado{loadOrders().some((order) => order.id === row?.[0]) ? ", y el cliente lo ve en su pedido" : ""}.
+                </p>
+                <div className="mt-2.5 flex flex-col gap-2 empty:hidden">
+              {loadOrders().some((order) => order.id === row?.[0]) && ORDER_TO_PRODUCTION[String(row?.[7])] && (
+                <button
+                  type="button"
+                  onClick={() => setClientOrderStatus(modal.idx!, String(row?.[7]))}
+                  className="w-full cursor-pointer rounded-xl py-2 text-xs font-bold"
+                  style={{ background: `${C.mustard}14`, color: C.mustard }}
+                >
+                  Sincronizar producción con «{String(row?.[7])}»
+                </button>
+              )}
+              {String(row?.[8]) === "Rechazado" && (
+                <p className="rounded-xl px-3 py-2.5 text-xs" style={{ background: `${C.red}10`, color: C.red }}>
+                  Comprobante rechazado: {String(row?.[11] || "Sin motivo registrado.")}
+                </p>
+              )}
+              {(isTransferPaymentMethod(String(row?.[4] ?? "")) || proofOf(modal.idx!)) &&
+              String(row?.[8]) === "Pendiente de verificación" ? (
+                <div className="flex flex-col gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPaymentRejectionTarget(modal.idx!)
+                      setPaymentRejectionReason("")
+                      setPaymentRejectionError("")
+                    }}
+                    className="flex-1 cursor-pointer rounded-xl py-2.5 text-sm font-bold"
+                    style={{ background: `${C.red}12`, color: C.red }}
+                  >
+                    Rechazar comprobante
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!proofOf(modal.idx!)}
+                    onClick={() => approveOrderForProduction(modal.idx!)}
+                    className="flex-1 cursor-pointer rounded-xl py-2.5 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-40"
+                    style={{ background: "var(--brand-gold-gradient)", color: "var(--brand-gold-ink)" }}
+                  >
+                    Aprobar comprobante y enviar a producción
+                  </button>
+                </div>
+              ) : String(row?.[9]) === "Autorizada" ? (
+                <p className="text-center text-sm font-semibold" style={{ color: "#2E7D60" }}>
+                  Pago aprobado y producción autorizada.
+                </p>
+              ) : String(row?.[9]) === "Enviada a producción" ? (
+                <p className="text-center text-sm font-semibold" style={{ color: "#2E7D60" }}>
+                  Ya se envió a producción.
+                </p>
+              ) : String(row?.[8]) !== "Rechazado" && (
+                <button
+                  type="button"
+                  disabled={
+                    (String(row?.[5]) !== "Contraentrega" &&
+                      (String(row?.[8]) !== "Pagado" || !proofOf(modal.idx!))) ||
+                    ["Autorizada", "Enviada a producción"].includes(String(row?.[9]))
+                  }
+                  onClick={() => approveOrderForProduction(modal.idx!)}
+                  className="w-full cursor-pointer rounded-xl py-2.5 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-40"
+                  style={{ background: "var(--brand-gold-gradient)", color: "var(--brand-gold-ink)" }}
+                >
+                  Confirmar pedido y enviar a producción
+                </button>
+              )}
+                </div>
+              </div>
               {(proofOf(modal.idx!) || paymentProofDraft) && (
-                <div className="rounded-2xl px-4 py-3 md:col-start-2 md:row-span-6 self-start" style={{ border: `1px solid ${t.border}` }}>
+                <div className="rounded-2xl px-4 py-3" style={{ border: `1px solid ${t.border}` }}>
                   <h4 className="mb-2 text-xs font-bold uppercase tracking-wide" style={{ color: t.text }}>
                     Comprobante de transferencia
                   </h4>
+                  {/* The image (a phone capture: tall and narrow) beside its validator, so no width goes to waste */}
+                  <div className="grid gap-3 sm:grid-cols-[minmax(0,120px)_minmax(0,1fr)] sm:items-start">
                   {/* Click it to see it big (another click closes it) */}
                   <ZoomableImage
                     src={proofOf(modal.idx!) || paymentProofDraft}
                     alt={`Comprobante de pago de ${String(row?.[0] ?? "pedido")}`}
-                    className="max-h-48 w-full rounded-xl object-contain"
+                    className="max-h-56 w-full rounded-xl object-contain object-top"
                     zoomClassName={PROOF_ZOOM}
                   />
+                  <div className="min-w-0 [&>*:first-child]:mt-0">
                   {(() => {
                     // Validator: what the system already checked when the client sent it, and what's left for you
                     const shopOrder = loadOrders().find((order) => order.id === row?.[0])
@@ -6407,126 +6594,11 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
                       </>
                     )
                   })()}
+                  </div>
+                  </div>
                 </div>
               )}
-              {(() => {
-                const current = String(row?.[8] || "Pendiente")
-                const next = nextPaymentStatus(current, String(row?.[5] ?? ""))
-                return (
-                  <label className="md:col-start-2 flex flex-col gap-1.5 text-xs font-semibold" style={{ color: t.text }}>
-                    Estado de pago
-                    <select
-                      value={current}
-                      disabled={!next}
-                      onChange={(event) => setOrderPayment(modal.idx!, event.target.value)}
-                      className="w-full cursor-pointer rounded-lg px-3 py-2 text-sm disabled:cursor-default"
-                      style={{
-                        background: current === "Pagado" ? "rgba(46,125,96,0.10)" : t.card,
-                        color: current === "Pagado" ? "#2E7D60" : t.text,
-                        border: `1px solid ${t.border}`,
-                      }}
-                    >
-                      {[current, ...(next ? [next] : [])].map((status) => (
-                        <option key={status} value={status}>{status}</option>
-                      ))}
-                    </select>
-                    <span className="text-[11px] font-normal" style={{ color: t.muted }}>
-                      {next ? "Solo avanza; al pasarlo a «Pagado» se crea la venta del pedido." : "Pagado: la venta ya quedó registrada."}
-                    </span>
-                  </label>
-                )
-              })()}
-              {row && (
-                <label className="md:col-start-2 flex flex-col gap-1.5 text-xs font-semibold" style={{ color: t.text }}>
-                  {loadOrders().some((order) => order.id === row?.[0]) ? "Estado del pedido (lo ve el cliente)" : "Estado del pedido"}
-                  <select
-                    value={String(row?.[7] ?? "")}
-                    onChange={(e) => setClientOrderStatus(modal.idx!, e.target.value)}
-                    className="w-full rounded-lg px-3 py-2 text-sm"
-                    style={{ background: t.card, color: t.text, border: `1px solid ${t.border}` }}
-                  >
-                    {(() => {
-                      // Every status is listed; the ones already passed show in grey and can't be chosen (it only
-                      // moves forward). Entregado and Cancelado are final.
-                      const flow = [...((Number(row?.[6]) || 0) >= APPROVAL_MIN ? ["Por confirmar"] : []), ...ORDER_STEPS]
-                      const current = String(row?.[7] ?? "")
-                      const at = flow.indexOf(current)
-                      const final = ["Entregado", "Cancelado"].includes(current)
-                      return [...new Set([current, ...flow, "Cancelado"])].filter(Boolean).map((status) => {
-                        const passed = status !== current && (final || (status !== "Cancelado" && flow.indexOf(status) < at))
-                        return (
-                          <option key={status} value={status} disabled={passed} style={passed ? { color: "#9a958c" } : undefined}>
-                            {status}
-                          </option>
-                        )
-                      })
-                    })()}
-                  </select>
-                </label>
-              )}
-              {loadOrders().some((order) => order.id === row?.[0]) && ORDER_TO_PRODUCTION[String(row?.[7])] && (
-                <button
-                  type="button"
-                  onClick={() => setClientOrderStatus(modal.idx!, String(row?.[7]))}
-                  className="md:col-start-2 self-start w-full cursor-pointer rounded-xl py-2 text-xs font-bold"
-                  style={{ background: `${C.mustard}14`, color: C.mustard }}
-                >
-                  Sincronizar producción con «{String(row?.[7])}»
-                </button>
-              )}
-              {String(row?.[8]) === "Rechazado" && (
-                <p className="md:col-start-2 rounded-xl px-3 py-2.5 text-xs" style={{ background: `${C.red}10`, color: C.red }}>
-                  Comprobante rechazado: {String(row?.[11] || "Sin motivo registrado.")}
-                </p>
-              )}
-              {(isTransferPaymentMethod(String(row?.[4] ?? "")) || proofOf(modal.idx!)) &&
-              String(row?.[8]) === "Pendiente de verificación" ? (
-                <div className="md:col-start-2 flex flex-col gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPaymentRejectionTarget(modal.idx!)
-                      setPaymentRejectionReason("")
-                      setPaymentRejectionError("")
-                    }}
-                    className="flex-1 cursor-pointer rounded-xl py-2.5 text-sm font-bold"
-                    style={{ background: `${C.red}12`, color: C.red }}
-                  >
-                    Rechazar comprobante
-                  </button>
-                  <button
-                    type="button"
-                    disabled={!proofOf(modal.idx!)}
-                    onClick={() => approveOrderForProduction(modal.idx!)}
-                    className="flex-1 cursor-pointer rounded-xl py-2.5 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-40"
-                    style={{ background: "var(--brand-gold-gradient)", color: "var(--brand-gold-ink)" }}
-                  >
-                    Aprobar comprobante y enviar a producción
-                  </button>
-                </div>
-              ) : String(row?.[9]) === "Autorizada" ? (
-                <p className="md:col-start-2 text-center text-sm font-semibold" style={{ color: "#2E7D60" }}>
-                  Pago aprobado y producción autorizada.
-                </p>
-              ) : String(row?.[9]) === "Enviada a producción" ? (
-                <p className="md:col-start-2 text-center text-sm font-semibold" style={{ color: "#2E7D60" }}>
-                  Ya se envió a producción.
-                </p>
-              ) : String(row?.[8]) !== "Rechazado" && (
-                <button
-                  type="button"
-                  disabled={
-                    (String(row?.[5]) !== "Contraentrega" &&
-                      (String(row?.[8]) !== "Pagado" || !proofOf(modal.idx!))) ||
-                    ["Autorizada", "Enviada a producción"].includes(String(row?.[9]))
-                  }
-                  onClick={() => approveOrderForProduction(modal.idx!)}
-                  className="md:col-start-2 self-start w-full cursor-pointer rounded-xl py-2.5 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-40"
-                  style={{ background: "var(--brand-gold-gradient)", color: "var(--brand-gold-ink)" }}
-                >
-                  Confirmar pedido y enviar a producción
-                </button>
-              )}
+              </div>
             </div>
           )}
           {isView && isSales && row && (() => {
