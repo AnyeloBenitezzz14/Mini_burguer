@@ -66,9 +66,13 @@ export default function GenericTable(adminState: AdminPanelState): ReactNode {
   const searchInputRef = useRef<HTMLInputElement>(null)
   const isProducto = section === "producto"
 
-  // Do not steal focus from an open form when its controlled fields update.
+  // Do not steal focus from an open form when its controlled fields update, nor from any field being typed in
+  // (e.g. the annulment reason: its dialog isn't a form, and the page recount used to pull the cursor here)
   useEffect(() => {
-    if (modal.mode === null && searchInputRef.current) {
+    const active = document.activeElement
+    const typingElsewhere =
+      active instanceof HTMLElement && active !== searchInputRef.current && active.matches("input, textarea, select, [contenteditable='true']")
+    if (modal.mode === null && searchInputRef.current && !typingElsewhere) {
       const currentValue = searchInputRef.current.value
       searchInputRef.current.focus()
       searchInputRef.current.value = currentValue

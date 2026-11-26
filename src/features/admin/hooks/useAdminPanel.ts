@@ -628,6 +628,9 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
   useEffect(() => {
     Object.keys(PANEL_SYNC).forEach(loadPanel)
   }, [])
+  // What the server keeps of a row: every cell, with the id's own cell empty (it lives in its column). Cells after
+  // the id hold data too (a sale's annulment reason, a return's status, what was paid on a panel order)
+  const panelData = (row: Row, idIndex: number) => row.map((value, i) => (i === idIndex ? "" : value ?? ""))
   // Panel rows the server refused to create (skipped until they change)
   const failedCreates = useRef(new WeakSet<Row>())
   useEffect(() => {
@@ -656,7 +659,7 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
           const json = JSON.stringify(row)
           if (saved.get(id) === json) continue
           saved.set(id, json)
-          api(`${spec.path}/${id}`, "PUT", { datos_panel: row.slice(0, spec.idIndex) }).catch((err) => {
+          api(`${spec.path}/${id}`, "PUT", { datos_panel: panelData(row, spec.idIndex) }).catch((err) => {
             saved.delete(id)
             notifyError(`No se guardó en la base de datos: ${(err as Error).message}`)
           })
@@ -675,7 +678,7 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
       // New rows: mark them while they are created so they're sent only once
       created.forEach((row) => {
         const tempId = `guardando-${Math.random().toString(36).slice(2)}`
-        const data = row.slice(0, spec.idIndex)
+        const data = panelData(row, spec.idIndex)
         setRows((current) => ({
           ...current,
           [sec]: (current[sec] || []).map((r) => (r === row ? withPanelId(r, spec.idIndex, tempId) : r)),
@@ -3958,7 +3961,8 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
     // false when the order itself is changing (it moves its production order, not the other way round)
     followOrder = true,
   ): Promise<boolean> => {
-    if (!canDo("produccion", "EDITAR")) return false
+    // Whoever edits orders moves their production order too (same status), like the server allows
+    if (!canDo("produccion", "EDITAR") && !canDo("pedidos", "EDITAR")) return false
     const sourceRow = rows.produccion?.[rowIndex]
     if (!sourceRow) return false
     if (String(sourceRow[8]) === nextStatus) return true
