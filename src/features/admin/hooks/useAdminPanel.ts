@@ -47,6 +47,9 @@ function playOrderChime() {
   }
 }
 
+// «Solo alcanza para N»: from how many units a product left to prepare gets an alert
+const LOW_PREPARABLE = 5
+
 export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
   onSwitchToClient: () => void
   onLogout: () => void
@@ -344,7 +347,82 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   // Real low-stock alerts from the active insumos, before the order ones
+  const getProductRecipe = (product: (string | number)[] | undefined) => {
+    if (!product) return []
+    // A producto de insumo (e.g. a house sauce): its recipe is the insumo's ficha «Nombre (cantidad unidad)»,
+    // per one unit of what it prepares
+    if (isSupplyProductRow(product)) {
+      const supply = rows.insumos?.find((candidate) => candidate[0] === product[0])
+      return parseMainSupplies(supply?.[10])
+        .map((part) => ({ name: part.name.trim(), quantity: Number(part.quantity), unit: part.unit }))
+        .filter((item) => item.name && Number.isFinite(item.quantity) && item.quantity > 0 && item.unit)
+    }
+    try {
+      const recipe = JSON.parse(String(product[9] ?? "[]"))
+      if (Array.isArray(recipe)) {
+        return recipe
+          .map((item) => ({
+            name: String(item.name ?? "").trim(),
+            quantity: Number(item.quantity),
+            unit: String(item.unit ?? "").trim(),
+          }))
+          .filter(
+            (item) => item.name && Number.isFinite(item.quantity) && item.quantity > 0 && item.unit,
+          )
+      }
+
+    } catch {
+      // Older product rows have only a comma-separated list of ingredient names.
+    }
+    return String(product[7] ?? "")
+      .split(",")
+      .map((name) => name.trim())
+      .filter(Boolean)
+      .map((name) => ({
+        name,
+        quantity: 1,
+        unit: String(rows.insumos?.find((supply) => supply[0] === name)?.[2] ?? "und"),
+      }))
+  }
   const notifications: AdminNotification[] = [
+    // Products whose insumos in stock (by their ficha técnica) cover only a few more: LOW_PREPARABLE or fewer.
+    // Only full fichas (quantity and unit per insumo); drinks and additions have their own stock alert above
+    ...(rows.producto || []).flatMap((p, i) => {
+      if (!isActiveStatus(p[4]) || isSupplyProductRow(p) || [SODA_PRODUCT, ADDITION_PRODUCT].includes(String(p[1])) || !String(p[9] ?? "").trim().startsWith("["))
+        return []
+      let units = Infinity
+      let limit: Row | undefined
+      // The store hides it as soon as one of its insumos is under its minimum (even if a few can still be made)
+      let belowMin: Row | undefined
+      for (const ingredient of getProductRecipe(p)) {
+        const supply = rows.insumos?.find((s) => normalizeName(s[0]) === normalizeName(ingredient.name))
+        const unit = String(supply?.[2] ?? "").trim()
+        const perUnit = supply && unit ? toBaseQuantity(ingredient.quantity, ingredient.unit, unit, packOf(supply)) : null
+        if (!supply || !perUnit || perUnit <= 0) return []
+        const enough = isActiveStatus(supply[12]) ? Math.floor(Math.max(0, Number(supply[4]) || 0) / perUnit + 1e-9) : 0
+        if (enough < units) {
+          units = enough
+          limit = supply
+        }
+        if (!belowMin && (Number(supply[4]) || 0) < (Number(supply[5]) || 0)) belowMin = supply
+      }
+      if (!limit || units > LOW_PREPARABLE) return []
+      const left = qtyLabel(Math.max(0, Number(limit[4]) || 0), String(limit[2] ?? ""), packOf(limit))
+      const hidden = belowMin
+        ? ` Oculto en la tienda: ${String(belowMin[0])} está bajo su mínimo.`
+        : ""
+      return [{
+        id: 9000 + i,
+        type: units === 0 ? ("danger" as const) : ("warn" as const),
+        title: units === 0 ? "No se puede preparar" : `Solo alcanza para ${units}`,
+        message: units === 0
+          ? `${String(p[0])}: no alcanza ${String(limit[0])} (quedan ${left}). Oculto en la tienda.`
+          : `Solo hay insumos para ${units} ${String(p[0])}: lo limita ${String(limit[0])} (quedan ${left}).${hidden}`,
+        module: "Insumos",
+        time: "Ahora",
+        target: "insumos" as const,
+      }]
+    }),
     ...(rows.insumos || []).flatMap((r, i) =>
       isActiveStatus(r[12]) && Number(r[4]) <= Number(r[5])
         ? [{
@@ -1087,43 +1165,6 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
       // Existing preparation text is displayed as one or more legacy steps.
     }
     return value.split(/\r?\n/).map((step) => step.trim()).filter(Boolean)
-  }
-  const getProductRecipe = (product: (string | number)[] | undefined) => {
-    if (!product) return []
-    // A producto de insumo (e.g. a house sauce): its recipe is the insumo's ficha «Nombre (cantidad unidad)»,
-    // per one unit of what it prepares
-    if (isSupplyProductRow(product)) {
-      const supply = rows.insumos?.find((candidate) => candidate[0] === product[0])
-      return parseMainSupplies(supply?.[10])
-        .map((part) => ({ name: part.name.trim(), quantity: Number(part.quantity), unit: part.unit }))
-        .filter((item) => item.name && Number.isFinite(item.quantity) && item.quantity > 0 && item.unit)
-    }
-    try {
-      const recipe = JSON.parse(String(product[9] ?? "[]"))
-      if (Array.isArray(recipe)) {
-        return recipe
-          .map((item) => ({
-            name: String(item.name ?? "").trim(),
-            quantity: Number(item.quantity),
-            unit: String(item.unit ?? "").trim(),
-          }))
-          .filter(
-            (item) => item.name && Number.isFinite(item.quantity) && item.quantity > 0 && item.unit,
-          )
-      }
-
-    } catch {
-      // Older product rows have only a comma-separated list of ingredient names.
-    }
-    return String(product[7] ?? "")
-      .split(",")
-      .map((name) => name.trim())
-      .filter(Boolean)
-      .map((name) => ({
-        name,
-        quantity: 1,
-        unit: String(rows.insumos?.find((supply) => supply[0] === name)?.[2] ?? "und"),
-      }))
   }
   const getAdminOrderLines = (order: (string | number)[] | undefined): AdminOrderLine[] => {
     if (!order) return []
