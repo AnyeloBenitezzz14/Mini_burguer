@@ -394,9 +394,6 @@ export default function GenericTable(adminState: AdminPanelState): ReactNode {
       section,
       rows[section]?.[rowIndex],
     )
-    const canShowProductionDelete =
-      section !== "produccion" ||
-      String(rows.produccion?.[rowIndex]?.[8] ?? "Recibido") === "Recibido"
     const isPrincipalAdmin = isSuperAdminRow(
       section,
       rows[section]?.[rowIndex],
@@ -582,11 +579,11 @@ export default function GenericTable(adminState: AdminPanelState): ReactNode {
         {cfg.statusIndex !== undefined ? (
           section === "producto" ? (
             canDo(section, "ELIMINAR") ? deleteButton : disabledAction("Eliminar", Ico.trash)
-          ) : ["ventas", "compras", "devoluciones"].includes(section) ? null : (
+          ) : // Production orders aren't deleted (no button at all)
+            ["ventas", "compras", "devoluciones", "produccion"].includes(section) ? null : (
             canDo(section, "ELIMINAR") &&
             !isPrincipalAdmin &&
-            !noDelete &&
-            canShowProductionDelete
+            !noDelete
               ? deleteButton
               : disabledAction("Eliminar", Ico.trash)
           )
