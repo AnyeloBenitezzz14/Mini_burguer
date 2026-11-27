@@ -4792,7 +4792,7 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
                       </button>
                     </div>
                   ) : isPedido && f.key === "1" && !isView ? (
-                    <div className="flex flex-col gap-3 lg:h-[max(19rem,calc(100dvh-24rem))] lg:flex-auto">
+                    <div className="flex flex-col gap-3 lg:h-[max(19rem,calc(100dvh-19.5rem))] lg:flex-auto">
                       {/* Always at least one whole row of cards (photo, name and price), never cut in half */}
                       <div className={`flex flex-col rounded-xl p-3 lg:flex-1 ${pedidoOrderLines.length ? "lg:min-h-[13.5rem]" : "lg:min-h-[15rem]"}`} style={{ background: t.cardAlt, border: `1px solid ${t.border}` }}>
                         {/* Category and a search that narrow the cards; a click on a card adds 1 to the order */}
