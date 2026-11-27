@@ -3174,10 +3174,11 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
               if (isPurchase && f.key === "6") {
                 const supplier = String(formData["0"] ?? "")
                 const allowed = purchaseSupplies(supplier)
-                // Empty search: the supplier's categories; typing: every active insumo (theirs first)
+                // Empty search: the supplier's categories; typing: every active insumo (theirs first) and every finished
+                // product bought ready (drinks like Hit, additions), even from a supplier that doesn't sell it yet
                 const searchPool = (q: string) =>
                   q
-                    ? [...new Set([...allowed, ...(rows.insumos || []).filter((i) => isActiveStatus(i[12])).map((i) => String(i[0]))])]
+                    ? [...new Set([...allowed, ...(rows.insumos || []).filter((i) => isActiveStatus(i[12])).map((i) => String(i[0])), ...sodaOptions])]
                         .filter((name) => normalizeName(name).includes(q))
                     : allowed
                 const categories = supplierCategories(supplier)
