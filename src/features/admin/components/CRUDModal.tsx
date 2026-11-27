@@ -2684,9 +2684,15 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
                   <>
                     {/* An order: products on the left; client, payment and notes on the right (fits without scrolling) */}
                     <div className="flex min-w-0 flex-col gap-3">{formDataFields.filter((f) => f.key === "1").map(renderField)}</div>
-                    <div className="order-first grid min-w-0 content-start gap-x-3 gap-y-2.5 sm:grid-cols-2 lg:order-none">
-                      {formDataFields.filter((f) => f.key !== "1").map(renderField)}
-                      {pedidoProof}
+                    <div className="order-first flex min-w-0 flex-col gap-2.5 lg:order-none">
+                      <div className="grid min-w-0 content-start gap-x-3 gap-y-2.5 sm:grid-cols-2">
+                        {formDataFields.filter((f) => f.key !== "1" && f.key !== "11").map(renderField)}
+                        {pedidoProof}
+                      </div>
+                      {/* The comment takes what's left of the column: a big box to write in instead of empty space */}
+                      <div className="flex min-h-0 flex-col lg:flex-1 [&>div]:flex [&>div]:flex-1 [&>div]:flex-col [&_textarea]:min-h-[5.5rem] [&_textarea]:flex-1">
+                        {formDataFields.filter((f) => f.key === "11").map(renderField)}
+                      </div>
                     </div>
                   </>
                 ) : sheetBeside ? (
@@ -4849,7 +4855,7 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
                                   style={{ background: t.card, border: `1.5px solid ${inOrder ? C.mustard : t.border}` }}
                                   title={`Agregar ${product}`}
                                 >
-                                  <span className="block aspect-[16/9] w-full overflow-hidden" style={{ background: t.input }}>
+                                  <span className="block aspect-[2/1] w-full overflow-hidden" style={{ background: t.input }}>
                                     {photo ? (
                                       <img src={photo} alt="" loading="lazy" className="h-full w-full object-cover transition-transform group-hover:scale-105" />
                                     ) : (
@@ -4878,9 +4884,9 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
                         )}
                       </div>
                       {!pedidoOrderLines.length ? (
-                        <div className="rounded-xl px-3 py-4 text-center text-xs" style={{ background: t.input, color: t.muted }}>
-                          Agrega al menos un producto al pedido.
-                        </div>
+                        <p className="px-1 text-center text-xs" style={{ color: t.muted }}>
+                          Toca un producto del catálogo para agregarlo al pedido.
+                        </p>
                       ) : (
                         <div className="rounded-xl px-3 lg:max-h-[55%] lg:flex-none lg:overflow-y-auto" style={{ background: t.input, scrollbarWidth: "thin" }}>
                           {(() => {
