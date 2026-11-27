@@ -50,7 +50,7 @@ export default function OrderList({
         const badge = badgeSt(o.status)
         const paymentStatus =
           o.paymentStatus ??
-          (o.voucher
+          (o.hasVoucher || o.voucher
             ? "Pendiente de verificación"
             : isTransferPaymentMethod(o.pago)
               ? "Pendiente de verificación"

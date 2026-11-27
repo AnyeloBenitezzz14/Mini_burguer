@@ -90,7 +90,7 @@ export function clientOrderToPanelRow(order: Order, products: (string | number)[
   })
   const paymentStatus =
     order.paymentStatus ??
-    (order.voucher
+    (order.hasVoucher || order.voucher
       ? ["Confirmado", "En cocina", "En camino", "Entregado"].includes(order.status)
         ? "Pagado"
         : "Pendiente de verificación"

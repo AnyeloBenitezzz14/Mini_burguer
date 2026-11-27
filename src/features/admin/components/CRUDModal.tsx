@@ -3,13 +3,14 @@ import { MOD_CFG, NATURAL_SUPPLIER_KEYS, NATURAL_SUPPLIER_VIEW_KEYS, nextPayment
 import { DB_SYNC } from "@/features/admin/services/sync.service"
 import { derivePedidoPayment, isActiveStatus, isSupplyProductRow, isCounterClientRow, isNaturalSupplier, isReturnedLoss, isStaffRole, parseMainSupplies, parsePurchaseLines, saleTypeOf, supplierDocument } from "@/features/admin/utils/rows"
 import { ADDITION_PRODUCT, SAUCES, SODA_PRODUCT, SODA_RE, currentCategory, isSodaName, isStockedExtra, sodaImage } from "@/features/menu/data/products"
-import { loadOrders } from "@/features/orders/services/orders.service"
+import { loadOrders, proofSrc } from "@/features/orders/services/orders.service"
 import { APPROVAL_MIN, ORDER_STEPS, isSplitModality, isTransferPaymentMethod, panelPaymentLabel } from "@/features/orders/utils/orders"
 import FieldError from "@/shared/components/FieldError"
 import UserHistory from "@/features/admin/components/UserHistory"
 import SuggestInput from "@/features/admin/components/SuggestInput"
 import { Ico } from "@/shared/components/icons"
 import ZoomableImage from "@/shared/components/ZoomableImage"
+import ProofImage from "@/features/orders/components/ProofImage"
 // A payment proof, zoomed: as big as the screen allows, so its reference and amount can be read
 const PROOF_ZOOM = "h-[90vh] w-[94vw] object-contain"
 import { FIRST_DAY, MAX_PRICE } from "@/shared/constants"
@@ -902,13 +903,13 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
     <div className={"flex min-w-0 flex-col gap-2 sm:col-span-2 lg:order-5"}>
       {isView ? (
         paymentProofDraft ? (
-          <ZoomableImage src={paymentProofDraft} alt="Comprobante de pago" className="max-h-64 w-full rounded-xl object-contain" />
+          <ProofImage src={paymentProofDraft} alt="Comprobante de pago" className="max-h-64 w-full rounded-xl object-contain" />
         ) : (
           <div className="rounded-xl px-4 py-6 text-center text-xs" style={{ background: t.input, color: t.muted }}>El cliente todavía no ha subido un comprobante.</div>
         )
       ) : (
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border-2 border-dashed px-3 py-2" style={{ borderColor: t.inputB }}>
-          {paymentProofDraft && <ZoomableImage src={paymentProofDraft} alt="Comprobante de pago" className="h-16 w-20 flex-shrink-0 rounded-lg object-cover" zoomClassName={PROOF_ZOOM} />}
+          {paymentProofDraft && <ProofImage src={paymentProofDraft} alt="Comprobante de pago" className="h-16 w-20 flex-shrink-0 rounded-lg object-cover" zoomClassName={PROOF_ZOOM} />}
           <button type="button" onClick={() => document.getElementById("payment-proof-input")?.click()} className="cursor-pointer text-xs font-semibold" style={{ color: C.mustard }}>{paymentProofDraft ? "Cambiar comprobante" : "Subir comprobante de pago (imagen o PDF)"}</button>
           <input id="payment-proof-input" type="file" accept="image/png,image/jpeg,image/webp,application/pdf" className="hidden" onChange={(event) => {
             const file = event.target.files?.[0]
@@ -6547,7 +6548,7 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
                   {/* The image (a phone capture: tall and narrow) beside its validator, so no width goes to waste */}
                   <div className="grid gap-3 sm:grid-cols-[minmax(0,120px)_minmax(0,1fr)] sm:items-start">
                   {/* Click it to see it big (another click closes it) */}
-                  <ZoomableImage
+                  <ProofImage
                     src={proofOf(modal.idx!) || paymentProofDraft}
                     alt={`Comprobante de pago de ${String(row?.[0] ?? "pedido")}`}
                     className="max-h-56 w-full rounded-xl object-contain object-top"
@@ -6652,7 +6653,7 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
                             <div className="grid grid-cols-4 gap-1.5">
                               {proofs.map((proof, index) => (
                                 <div key={index} className="overflow-hidden rounded-lg" style={{ border: `1px solid ${t.border}` }}>
-                                  <ZoomableImage src={proof.image} alt={`Comprobante ${index + 1}${proof.reference ? ` · ref. ${proof.reference}` : ""}`} className="h-20 w-full object-cover" zoomClassName={PROOF_ZOOM} />
+                                  <ProofImage src={shopOrder ? proofSrc(shopOrder, proof, index) : proof.image ?? ""} alt={`Comprobante ${index + 1}${proof.reference ? ` · ref. ${proof.reference}` : ""}`} className="h-20 w-full object-cover" zoomClassName={PROOF_ZOOM} />
                                   {proof.amount ? <div className="truncate px-1 text-[10px]" style={{ color: t.muted }}>{fmt(proof.amount)}</div> : null}
                                   {proof.doubtful && <div className="truncate px-1 text-[10px] font-bold" style={{ color: C.red }} title="No parece un comprobante real">⚠ Dudoso</div>}
                                 </div>
@@ -6797,7 +6798,7 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
                 {proof && (
                   <div className="rounded-2xl px-4 py-3" style={{ border: `1px solid ${t.border}` }}>
                     {title("Comprobante de pago")}
-                    <ZoomableImage src={proof} alt="Comprobante de pago" className="max-h-72 w-full rounded-lg object-contain" zoomClassName={PROOF_ZOOM} />
+                    <ProofImage src={proof} alt="Comprobante de pago" className="max-h-72 w-full rounded-lg object-contain" zoomClassName={PROOF_ZOOM} />
                   </div>
                 )}
               </div>

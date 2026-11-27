@@ -6,7 +6,7 @@ import { getDashPeriod } from "@/features/admin/utils/dashboard"
 import { buildProductionRows, clientOrderToPanelRow, isPedidoProduction, isProductionEditLocked, isSupplyProductRow, derivePedidoPayment, fixShiftedSale, isActiveStatus, isCounterClientRow, isNaturalSupplier, isReturnedLoss, isSuperAdminRow, nextAutoSaleCode, parseMainSupplies, parsePurchaseLines, permsFromDb, permsToDb, productionLabel, roleLabel, saleTypeOf, supplierRequiredKeys, supplyAsProduct, syncIdIndex, text, withId, withPanelId } from "@/features/admin/utils/rows"
 import { loadRegisteredClients } from "@/features/auth/services/auth.service"
 import { ADDITION_PRODUCT, SODA_PRODUCT, SODA_RE, currentCategory, isSodaName, isStockedExtra, sodaImage } from "@/features/menu/data/products"
-import { loadOrders, orderFromDb, pushOrder, readVoucher, saveOrders } from "@/features/orders/services/orders.service"
+import { latestProofSrc, loadOrders, orderFromDb, pushOrder, readVoucher, saveOrders } from "@/features/orders/services/orders.service"
 import { MIXED_MODALITY, isSplitModality, isTransferPaymentMethod, orderDbId } from "@/features/orders/utils/orders"
 import { appAlert, appConfirm } from "@/shared/components/AppDialog"
 import { Ico } from "@/shared/components/icons"
@@ -112,7 +112,7 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
             ? "Transferencia por verificar"
             : "Pedido por confirmar",
         message: `${o.cliente} hizo el pedido ${o.id} por ${fmt(o.total)}${
-          o.voucher ? " y subió el comprobante de pago" : ""
+          o.hasVoucher ? " y subió el comprobante de pago" : ""
         }.`,
         module: "Pedidos",
         time: o.date,
@@ -799,7 +799,8 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
   const proofOf = (orderIndex: number) => {
     const code = String(rows.pedidos?.[orderIndex]?.[0] ?? "")
     const shop = code ? loadOrders().find((order) => order.id === code) : undefined
-    return shop?.voucher || paymentProofs[orderIndex] || ""
+    // A shop order's image may not be here yet (lists don't bring it): ProofImage fetches it when shown
+    return latestProofSrc(shop) || paymentProofs[orderIndex] || ""
   }
   const [paymentProofDraft, setPaymentProofDraft] = useState("")
   // Order detail › validating a transfer: what the bank shows was received ("" = what the client said)
