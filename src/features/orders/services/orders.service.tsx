@@ -84,7 +84,7 @@ export const refreshOrders = async (role: User["role"]) => {
 
 // Saves the panel's changes to a client order (status, payment, production)
 // Resolves when saved: when it's marked «Pagado», the backend has created its sale by then
-export const pushOrder = (id: string): Promise<unknown> => {
+export const pushOrder = (id: string, extra: Record<string, unknown> = {}): Promise<unknown> => {
   const o = loadOrders().find((order) => order.id === id)
   if (!o) return Promise.resolve()
   return api(`/pedidos/${orderDbId(o.id)}`, "PATCH", {
@@ -93,6 +93,7 @@ export const pushOrder = (id: string): Promise<unknown> => {
     motivo_rechazo_pago: o.paymentRejectionReason ?? null,
     produccion_autorizada: !!o.productionAuthorized,
     registros_produccion: o.productionRecords ?? [],
+    ...extra,
   }).catch((err) => {
     // The admin panel shows it in its red notice (a Windows alert would block the screen)
     const message = `El pedido ${o.id} no se guardó en la base de datos: ${(err as Error).message}`

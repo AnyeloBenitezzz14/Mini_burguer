@@ -7,8 +7,8 @@ import { buildProductionRows, clientOrderToPanelRow, isPedidoProduction, isProdu
 import { loadRegisteredClients } from "@/features/auth/services/auth.service"
 import { ADDITION_PRODUCT, SODA_PRODUCT, SODA_RE, currentCategory, isSodaName, isStockedExtra, sodaImage } from "@/features/menu/data/products"
 import { loadOrders, orderFromDb, pushOrder, readVoucher, saveOrders } from "@/features/orders/services/orders.service"
-import { isSplitModality, isTransferPaymentMethod, orderDbId } from "@/features/orders/utils/orders"
-import { appAlert } from "@/shared/components/AppDialog"
+import { MIXED_MODALITY, isSplitModality, isTransferPaymentMethod, orderDbId } from "@/features/orders/utils/orders"
+import { appAlert, appConfirm } from "@/shared/components/AppDialog"
 import { Ico } from "@/shared/components/icons"
 import { FIRST_DAY } from "@/shared/constants"
 import { api, imageUrl } from "@/shared/services/api"
@@ -440,7 +440,7 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
     ...(rows.producto || []).flatMap((p, i) => {
       const stock = Number(p[12]) || 0
       const bought = (rows.compras || []).some((c) => parsePurchaseLines(c[6]).some((l) => normalizeName(l.name) === normalizeName(p[0])))
-      return ((p[1] === SODA_PRODUCT && isSodaName(p[0])) || p[1] === ADDITION_PRODUCT) && isActiveStatus(p[4]) && bought && stock <= (Number(p[14]) || 0)
+      return (p[1] === SODA_PRODUCT || p[1] === ADDITION_PRODUCT) && isActiveStatus(p[4]) && bought && stock <= (Number(p[14]) || 0)
         ? [{
             id: 7000 + i,
             type: stock <= 0 ? ("danger" as const) : ("warn" as const),
@@ -1026,8 +1026,9 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
     for (const role of rows.roles || []) {
       const id = role[DB_SYNC.roles.idIndex]
       const name = String(role[0] ?? "")
-      if (!id || name.toLowerCase() === "administrador") continue
-      const permisos = permsToDb(rolesPerms[name] || {})
+      // A role whose permissions haven't loaded yet is never sent: it would be saved empty (wiping it) for a moment
+      if (!id || name.toLowerCase() === "administrador" || !rolesPerms[name]) continue
+      const permisos = permsToDb(rolesPerms[name])
       const json = JSON.stringify(permisos)
       if (permsSaved.current.get(id) === json) continue
       permsSaved.current.set(id, json)
@@ -1148,7 +1149,7 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
     (rows.compras || []).some((c) => parsePurchaseLines(c[6]).some((l) => normalizeName(l.name) === normalizeName(name)))
   // Every soda for sale, named like the order line (Productos already lists them)
   // (and the additions: bought and sold the same way)
-  const sodaOptions = (rows.producto || []).filter((p) => (p[1] === SODA_PRODUCT && isSodaName(p[0])) || p[1] === ADDITION_PRODUCT).map((p) => String(p[0]))
+  const sodaOptions = (rows.producto || []).filter((p) => p[1] === SODA_PRODUCT || p[1] === ADDITION_PRODUCT).map((p) => String(p[0]))
   const getAvailableInsumos = () =>
     [...new Set((rows.insumos || []).map((row) => String(row[0] ?? "").trim()).filter(Boolean))].sort((a, b) =>
       a.localeCompare(b),
@@ -2331,6 +2332,29 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
       }))
       return
     }
+    // A store order is the server's: only its products change, there (and only while «Recibido»), with its new total
+    const editedShopOrder = sec === "pedidos" && modal.mode === "edit" ? String(rows.pedidos?.[modal.idx!]?.[0] ?? "") : ""
+    if (editedShopOrder && loadOrders().some((o) => o.id === editedShopOrder)) {
+      try {
+        const notice = await changeOrderProducts(
+          editedShopOrder,
+          pedidoOrderLines.map((line) => ({
+            id: line.id,
+            name: line.product,
+            quantity: line.quantity,
+            category: line.category,
+            ...(line.parentId ? { parentId: line.parentId } : {}),
+            ...(line.sauces?.length ? { sauces: line.sauces } : {}),
+            ...(line.note ? { note: line.note } : {}),
+          })),
+        )
+        if (notice) void appAlert(notice, `Cambiaron los productos de ${editedShopOrder}`)
+        setModal({ mode: null, section: "", idx: null })
+      } catch (error) {
+        setSaveError(`No se cambiaron los productos de ${editedShopOrder}: ${(error as Error).message}`)
+      }
+      return
+    }
     if (sec === "producto") {
       const productCategory = normalizeName(currentCategory(String(formData["1"] ?? "")))
       if (productCategory !== "gaseosas" && productCategory !== "bebidas") {
@@ -3471,21 +3495,28 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
     Entregado: "Entregado",
   }
   // Choosing the current status again still catches up production that fell behind
-  const setOrderPayment = (orderIndex: number, status: string) => {
+  // paidAtShop: a cash-on-delivery order the client already paid at the shop (recorded; else only the courier marks it)
+  const setOrderPayment = (orderIndex: number, status: string, paidAtShop = false) => {
     const order = rows.pedidos?.[orderIndex]
-    if (!order || nextPaymentStatus(String(order[8] || "Pendiente"), String(order[5] ?? "")) !== status) return
+    if (!order || (!paidAtShop && nextPaymentStatus(String(order[8] || "Pendiente"), String(order[5] ?? "")) !== status)) return
+    if (status === "Pagado" && collectedAtDoor(order) && !paidAtShop && !isCourier) {
+      notifyError(doorDeliveryMessage)
+      return
+    }
     const orderId = String(order[0])
     // Shop orders also keep it on the order the client sees. Their sale is created by the server when the
     // payment is saved (one per order); then the sales list is reloaded to show it
     const shopOrder = loadOrders().some((o) => o.id === orderId)
     if (shopOrder) {
       saveOrders(loadOrders().map((o) => (o.id === orderId ? { ...o, paymentStatus: status as Order["paymentStatus"] } : o)))
-      pushOrder(orderId).then(() => { if (status === "Pagado") loadPanel("ventas") })
+      pushOrder(orderId, paidAtShop ? { pagado_en_local: true } : {}).then(() => { if (status === "Pagado") loadPanel("ventas") })
     }
     setRows((current) => {
       const pedidos = [...(current.pedidos || [])]
       const updated = [...pedidos[orderIndex]]
       updated[8] = status
+      // [15] «Sí» = paid at the shop (the server lets the admin mark a cash-on-delivery order «Pagado» only then)
+      if (paidAtShop) updated[15] = "Sí"
       pedidos[orderIndex] = updated
       if (shopOrder || status !== "Pagado" || (current.ventas || []).some((sale) => sale[9] === updated[0])) return { ...current, pedidos }
       // Same columns as a sale made in the form: [0 código, 1 vendedor, 2 cliente, 3 fecha, 4 tipo,
@@ -3511,12 +3542,71 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
     })
   }
   const unpaidDeliveryMessage = "El pedido no se ha cancelado del todo. Actualiza el estado del pago a «Pagado» antes de marcarlo como «Entregado»."
+  // The user is a courier (DOMICILIARIO): the one who collects cash on delivery and hands the order over
+  const isCourier = !!user?.roles?.includes("DOMICILIARIO")
+  const isHomeDelivery = (order?: Row) => {
+    const shop = loadOrders().find((o) => o.id === String(order?.[0]))
+    return shop ? shop.tipoEntrega === "domicilio" : String(order?.[3] ?? "") === "Domicilio"
+  }
+  // Cash on delivery to an address (or the cash part of a mixed payment): the courier collects it at the door, so
+  // the panel doesn't mark it «Pagado» (unless the client already paid at the shop)
+  const collectedAtDoor = (order?: Row) => {
+    if (!order || !isHomeDelivery(order)) return false
+    const shop = loadOrders().find((o) => o.id === String(order[0]))
+    return shop ? shop.pago === "Efectivo" || !!shop.mixed : String(order[4]) === "Efectivo" || String(order[5]) === MIXED_MODALITY
+  }
+  const doorDeliveryMessage = "Este pedido lo entrega y lo cobra el domiciliario: él lo deja «Pagado» y «Entregado» al recibir el dinero."
+  // What's left to collect when it's handed over
+  const amountDue = (order?: Row) => {
+    const status = String(order?.[8] || "Pendiente")
+    const total = Number(order?.[6]) || 0
+    if (status === "Pagado") return 0
+    if (status !== "Abonado") return total
+    const shop = loadOrders().find((o) => o.id === String(order?.[0]))
+    return Math.max(0, total - (Number(shop?.deposit) || Number(order?.[14]) || Math.ceil(total / 2)))
+  }
+  const [courierCash, setCourierCash] = useState("")
+  // The courier hands it over and gets paid: the server leaves it «Pagado» and «Entregado» (with its production
+  // order and its sale) in one go — the same route the mobile app uses
+  const deliverOrder = async (orderIndex: number) => {
+    const order = rows.pedidos?.[orderIndex]
+    if (!order) return
+    const code = String(order[0])
+    const shop = loadOrders().some((o) => o.id === code)
+    const id = shop ? orderDbId(code) : order[PANEL_SYNC.pedidos.idIndex]
+    if (!id) {
+      notifyError(`El pedido ${code} todavía se está guardando. Intenta de nuevo en unos segundos.`)
+      return
+    }
+    const due = amountDue(order)
+    const cash = Number(courierCash || due)
+    try {
+      await api(`/pedidos/${id}/entrega`, "POST", due > 0 ? { efectivo: cash } : {})
+    } catch (error) {
+      notifyError(`No se confirmó la entrega de ${code}: ${(error as Error).message}`)
+      return
+    }
+    if (shop) saveOrders(loadOrders().map((o) => (o.id === code ? { ...o, status: "Entregado", paymentStatus: "Pagado" } : o)))
+    setCourierCash("")
+    ;["pedidos", "produccion", "ventas"].forEach((sec) => loadPanel(sec))
+    void appAlert(`${code} quedó entregado${due > 0 ? ` y se registró el cobro de ${fmt(cash)}` : ""}.`, "Entrega confirmada")
+  }
+  // The client of a cash-on-delivery order already paid at the shop: the admin may mark it «Pagado» (it's recorded)
+  const markPaidAtShop = async (orderIndex: number) => {
+    const order = rows.pedidos?.[orderIndex]
+    if (!order) return
+    const ok = await appConfirm(`¿El cliente ya pagó ${fmt(amountDue(order))} en el local? El pedido quedará «Pagado» y se registra que pagó en el local.`, {
+      title: "Pagó en el local",
+      confirmText: "Sí, ya pagó",
+    })
+    if (ok) setOrderPayment(orderIndex, "Pagado", true)
+  }
   const setClientOrderStatus = async (orderIndex: number, status: string, fromProduction = false) => {
     const order = rows.pedidos?.[orderIndex]
     if (!order) return
     const orderId = String(order[0])
     if (status === "Entregado" && order[7] !== status && order[8] !== "Pagado") {
-      notifyError(unpaidDeliveryMessage)
+      notifyError(collectedAtDoor(order) ? doorDeliveryMessage : unpaidDeliveryMessage)
       return
     }
     // Move the order's production first; "En cocina" takes the supplies out of the stock
@@ -3942,8 +4032,8 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
         }
         continue
       }
-      // A resale soda carries its own stock (its product): one sold = one out, once it has ever been bought
-      if (isStockedExtra(item.name)) {
+      // A resale drink (soda, Hit...) or addition carries its own stock (its product): one sold = one out, once bought
+      if (isStockedExtra(item.name) || String(rows.producto?.find((candidate) => candidate[0] === item.name)?.[1] ?? "") === SODA_PRODUCT) {
         if (wasBought(item.name)) add(item.name, item.quantity, "und")
         continue
       }
@@ -4009,7 +4099,7 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
     if (String(sourceRow[8]) === nextStatus) return true
     const linkedOrder = (rows.pedidos || []).find((order) => String(order[0]) === String(sourceRow[15] ?? ""))
     if (nextStatus === "Entregado" && linkedOrder && linkedOrder[8] !== "Pagado") {
-      notifyError(unpaidDeliveryMessage)
+      notifyError(collectedAtDoor(linkedOrder) ? doorDeliveryMessage : unpaidDeliveryMessage)
       return false
     }
     // Supplies leave the stock once, when the order reaches «En cocina» (or jumps past it, e.g. straight to
@@ -4820,6 +4910,14 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
     getAnulAssessment,
     toggleStatus,
     approveOrderForProduction,
+    isCourier,
+    isHomeDelivery,
+    collectedAtDoor,
+    amountDue,
+    courierCash,
+    setCourierCash,
+    deliverOrder,
+    markPaidAtShop,
     ORDER_TO_PRODUCTION,
     setOrderPayment,
     setClientOrderStatus,

@@ -9,6 +9,8 @@ export type User = {
   name: string
   email: string
   role: "admin" | "user"
+  // Role names from the backend (e.g. DOMICILIARIO: collects cash on delivery)
+  roles?: string[]
   cedula?: string
   docType?: string
   phone?: string

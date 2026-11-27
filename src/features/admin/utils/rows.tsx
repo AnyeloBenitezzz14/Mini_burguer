@@ -31,8 +31,10 @@ const withSupplyMark = (product: (string | number)[], supply: (string | number)[
 // A pedido's production order keeps its code (PED-…) in [15]; one made by hand keeps its comment there
 export const isPedidoProduction = (row?: (string | number)[]) => /^PED-/i.test(String(row?.[15] ?? "").trim())
 
-// Its products can change until it goes into the kitchen
-export const isProductionEditLocked = (row?: (string | number)[]) => !["Recibido", "Confirmado"].includes(String(row?.[8] || "Recibido"))
+// An order's production order exists once the order is confirmed: its products don't change anymore. One made by
+// hand can change until it goes into the kitchen
+export const isProductionEditLocked = (row?: (string | number)[]) =>
+  isPedidoProduction(row) || !["Recibido", "Confirmado"].includes(String(row?.[8] || "Recibido"))
 
 // ── Orders → production ───────────────────────────────────────────────────────
 // Pedido payment rules: the method decides the modality and whether it's paid,

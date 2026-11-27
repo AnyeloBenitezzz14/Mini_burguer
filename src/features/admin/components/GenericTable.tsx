@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from "react"
 import { MOD_CFG, PRODUCTION_STATUSES, QUICK_FILTERS, TABLE_FILTERS } from "@/features/admin/config/modules"
-import { isNaturalSupplier, isProductionEditLocked, isReturnedLoss, isSupplyProductRow, parsePurchaseLines, isSuperAdminRow, supplierDocument, syncIdIndex } from "@/features/admin/utils/rows"
+import { isNaturalSupplier, isPedidoProduction, isProductionEditLocked, isReturnedLoss, isSupplyProductRow, parsePurchaseLines, isSuperAdminRow, supplierDocument, syncIdIndex } from "@/features/admin/utils/rows"
 import { isSodaName, sodaImage } from "@/features/menu/data/products"
 import { visiblePaginationPages } from "@/features/menu/utils/pagination"
 import { loadOrders } from "@/features/orders/services/orders.service"
@@ -492,8 +492,8 @@ export default function GenericTable(adminState: AdminPanelState): ReactNode {
         !(section === "perdidas" && isReturnedLoss(rows.perdidas?.[rowIndex])) &&
         // An annulled purchase is history: not editable (its stock was already taken back)
         !(section === "compras" && !isStatusActive(rows.compras?.[rowIndex]?.[5])) &&
-        // Once the kitchen has it, the order's products can't change
-        !(section === "pedidos" && !["Por confirmar", "Pendiente", "Recibido"].includes(String(orderRow?.[7] ?? ""))) &&
+        // Only while «Recibido» (before it's confirmed and sent to production) the order's products can change
+        !(section === "pedidos" && (!["Por confirmar", "Pendiente", "Recibido"].includes(String(orderRow?.[7] ?? "")) || ["Autorizada", "Enviada a producción"].includes(String(orderRow?.[9] ?? "")))) &&
         // Editable until it goes «En cocina»
         !(section === "produccion" && isProductionEditLocked(rows.produccion?.[rowIndex])) ? (
           <button
@@ -506,7 +506,8 @@ export default function GenericTable(adminState: AdminPanelState): ReactNode {
           >
             {Ico.edit}
           </button>
-        ) : (
+        ) : section === "pedidos" || (section === "produccion" && isPedidoProduction(rows.produccion?.[rowIndex])) ? null : (
+          // An order (or its production order) that can't be edited anymore shows no edit button at all
           disabledAction("Editar", Ico.edit)
         )}
         {section === "perdidas" && (() => {

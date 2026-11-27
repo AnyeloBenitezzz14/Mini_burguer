@@ -129,7 +129,8 @@ export async function loadMenu() {
           img: imageUrl(item.imagenes[0]) || (soda ? beverageImage(soda[1], soda[2]) || "" : ""),
           cat: normalizeName(item.categoria).replace(/\s+/g, "-"),
           badge: item.etiqueta || "",
-          soldOut: !!soda && soldOut.has(normalizeName(item.nombre)),
+          // Every drink is bought with its own stock (sodas, Hit, Mr. Tea...): with none left it isn't offered
+          soldOut: item.categoria === "Bebidas" && soldOut.has(normalizeName(item.nombre)),
         }
       }),
   )

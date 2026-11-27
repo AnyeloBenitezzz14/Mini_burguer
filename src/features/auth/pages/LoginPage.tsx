@@ -84,7 +84,7 @@ export default function LoginPage({
           </p>
         </div>
         <div
-          className="mx-auto w-full max-w-lg rounded-3xl p-5 sm:p-6"
+          className="mx-auto w-full max-w-sm rounded-3xl p-5 sm:p-6"
           style={{
             background: "#fff",
             boxShadow: "0 18px 55px rgba(0,0,0,0.28)",

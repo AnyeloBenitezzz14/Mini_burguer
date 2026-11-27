@@ -10,6 +10,7 @@ export const toUser = ({ token, usuario: u, permisos, requiere_cambio_contrasena
     name: u.nombre || u.correo,
     email: u.correo.toLowerCase(),
     role: u.roles.includes("CLIENTE") ? "user" : "admin",
+    roles: u.roles,
     docType: u.tipo_documento || undefined,
     cedula: u.documento || undefined,
     phone: u.telefono || undefined,

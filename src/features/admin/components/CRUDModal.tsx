@@ -34,6 +34,14 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
     RolesPermMatrix,
     anulled,
     approveOrderForProduction,
+    isCourier,
+    isHomeDelivery,
+    collectedAtDoor,
+    amountDue,
+    courierCash,
+    setCourierCash,
+    deliverOrder,
+    markPaidAtShop,
     canDo,
     clientFormError,
     closeModal,
@@ -4779,7 +4787,8 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
                     </div>
                   ) : isPedido && f.key === "1" && !isView ? (
                     <div className="flex flex-col gap-3 lg:h-[max(19rem,calc(100dvh-24rem))] lg:flex-auto">
-                      <div className={`flex flex-col rounded-xl p-3 lg:flex-1 ${pedidoOrderLines.length ? "lg:min-h-[9rem]" : "lg:min-h-[15rem]"}`} style={{ background: t.cardAlt, border: `1px solid ${t.border}` }}>
+                      {/* Always at least one whole row of cards (photo, name and price), never cut in half */}
+                      <div className={`flex flex-col rounded-xl p-3 lg:flex-1 ${pedidoOrderLines.length ? "lg:min-h-[13.5rem]" : "lg:min-h-[15rem]"}`} style={{ background: t.cardAlt, border: `1px solid ${t.border}` }}>
                         {/* Category and a search that narrow the cards; a click on a card adds 1 to the order */}
                         <div className="mb-3 grid max-w-xl gap-2 sm:grid-cols-[150px_minmax(0,1fr)]">
                           <select
@@ -4836,11 +4845,11 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
                                     // A meal is ready to take its additions right away
                                     setPedidoAdditionsFor(isMeal(line.category, line.product) ? id : "")
                                   }}
-                                  className="group relative flex min-w-0 cursor-pointer flex-col overflow-hidden rounded-xl text-left transition-transform active:scale-[0.97]"
+                                  className="admin-card-button group relative flex min-w-0 cursor-pointer flex-col overflow-hidden rounded-xl text-left transition-transform active:scale-[0.97]"
                                   style={{ background: t.card, border: `1.5px solid ${inOrder ? C.mustard : t.border}` }}
                                   title={`Agregar ${product}`}
                                 >
-                                  <span className="block aspect-[4/3] w-full overflow-hidden" style={{ background: t.input }}>
+                                  <span className="block aspect-[16/9] w-full overflow-hidden" style={{ background: t.input }}>
                                     {photo ? (
                                       <img src={photo} alt="" loading="lazy" className="h-full w-full object-cover transition-transform group-hover:scale-105" />
                                     ) : (
@@ -6349,7 +6358,9 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
                 <div className="grid gap-2.5 sm:grid-cols-2">
               {(() => {
                 const current = String(row?.[8] || "Pendiente")
-                const next = nextPaymentStatus(current, String(row?.[5] ?? ""))
+                // Cash on delivery to an address: «Pagado» is the courier's (or «Pagó en el local», below)
+                const natural = nextPaymentStatus(current, String(row?.[5] ?? ""))
+                const next = natural === "Pagado" && collectedAtDoor(row) && !isCourier ? null : natural
                 return (
                   <label className="flex flex-col gap-1.5 text-xs font-semibold" style={{ color: t.text }}>
                     Estado de pago
@@ -6401,10 +6412,61 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
               )}
                 </div>
                 <p className="mt-1.5 text-[11px]" style={{ color: t.muted }}>
-                  {String(row?.[8]) === "Pagado" ? "Pagado: la venta ya quedó registrada." : "Los estados solo avanzan; al pasar el pago a «Pagado» se crea la venta."}
+                  {String(row?.[8]) === "Pagado"
+                    ? "Pagado: la venta ya quedó registrada."
+                    : collectedAtDoor(row) && !isCourier
+                      ? "Se paga al recibirlo: el domiciliario lo cobra y lo deja «Pagado» y «Entregado»."
+                      : "Los estados solo avanzan; al pasar el pago a «Pagado» se crea la venta."}
                   {" "}Su orden de producción y su venta van en el mismo estado{loadOrders().some((order) => order.id === row?.[0]) ? ", y el cliente lo ve en su pedido" : ""}.
                 </p>
                 <div className="mt-2.5 flex flex-col gap-2 empty:hidden">
+              {/* The courier hands it over and gets paid (same route as the mobile app) */}
+              {row && isCourier && isHomeDelivery(row) && String(row[7]) === "En camino" && (() => {
+                const due = amountDue(row)
+                return (
+                  <div className="rounded-xl px-3 py-2.5" style={{ background: t.cardAlt, border: `1px solid ${t.border}` }}>
+                    <div className="text-xs font-bold" style={{ color: t.text }}>Entrega del domiciliario</div>
+                    {due > 0 ? (
+                      <label className="mt-1.5 flex flex-col gap-1 text-[11px] font-semibold" style={{ color: t.muted }}>
+                        Efectivo recibido (debe {fmt(due)})
+                        <span className="flex items-center gap-2 rounded-lg px-3 py-1.5" style={{ background: t.input, border: `1.5px solid ${t.inputB}` }}>
+                          <span>$</span>
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            aria-label="Efectivo recibido"
+                            value={(courierCash || String(due)) ? Number(courierCash || due).toLocaleString("es-CO") : ""}
+                            onChange={(event) => setCourierCash(event.target.value.replace(/\D/g, ""))}
+                            className="w-full bg-transparent text-sm font-semibold tabular-nums outline-none"
+                            style={{ color: t.text }}
+                          />
+                        </span>
+                      </label>
+                    ) : (
+                      <p className="mt-1 text-[11px]" style={{ color: t.muted }}>Ya está pagado: solo falta entregarlo.</p>
+                    )}
+                    <button
+                      type="button"
+                      disabled={due > 0 && Number(courierCash || due) < due}
+                      onClick={() => deliverOrder(modal.idx!)}
+                      className="mt-2 w-full cursor-pointer rounded-xl py-2.5 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-40"
+                      style={{ background: "var(--brand-gold-gradient)", color: "var(--brand-gold-ink)" }}
+                    >
+                      {due > 0 ? `Confirmar entrega y cobro de ${fmt(Number(courierCash || due))}` : "Confirmar entrega"}
+                    </button>
+                  </div>
+                )
+              })()}
+              {row && !isCourier && collectedAtDoor(row) && !["Pagado", "Rechazado"].includes(String(row[8])) && !["Cancelado", "Entregado"].includes(String(row[7])) && (
+                <button
+                  type="button"
+                  onClick={() => markPaidAtShop(modal.idx!)}
+                  className="w-full cursor-pointer rounded-xl py-2 text-xs font-bold"
+                  style={{ background: `${C.mustard}14`, color: C.mustard }}
+                >
+                  El cliente pagó en el local
+                </button>
+              )}
               {loadOrders().some((order) => order.id === row?.[0]) && ORDER_TO_PRODUCTION[String(row?.[7])] && (
                 <button
                   type="button"
