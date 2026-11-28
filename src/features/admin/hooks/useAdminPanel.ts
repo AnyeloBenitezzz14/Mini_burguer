@@ -3567,6 +3567,8 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
     return Math.max(0, total - (Number(shop?.deposit) || Number(order?.[14]) || Math.ceil(total / 2)))
   }
   const [courierCash, setCourierCash] = useState("")
+  // Typed for one order: opening another one (or closing) must not carry it over (B3)
+  useEffect(() => setCourierCash(""), [modal.section, modal.idx])
   // The courier hands it over and gets paid: the server leaves it «Pagado» and «Entregado» (with its production
   // order and its sale) in one go — the same route the mobile app uses
   const deliverOrder = async (orderIndex: number) => {
