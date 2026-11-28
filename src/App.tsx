@@ -12,7 +12,7 @@ const ClientApp = lazy(() => import("@/features/client/pages/ClientApp"))
 const LandingPage = lazy(() => import("@/features/landing/pages/LandingPage"))
 const LicensesPage = lazy(() => import("@/features/landing/pages/LicensesPage"))
 const GuestMenuPage = lazy(() => import("@/features/menu/pages/GuestMenuPage"))
-import { addCartItem, kitchenNote } from "@/features/checkout/utils/cart"
+import { addCartItem, cleanCart, kitchenNote } from "@/features/checkout/utils/cart"
 import { loadMenu, refreshCartProducts } from "@/features/menu/services/menu.service"
 import { loadOrders, orderFromDb, refreshOrders, saveOrders } from "@/features/orders/services/orders.service"
 import { orderDbId } from "@/features/orders/utils/orders"
@@ -43,7 +43,7 @@ function AppRoutes() {
   })
   // The cart is kept in the browser: one per account ("cart:<email>") and one for guests ("cart").
   // A reload with a session reads the account's (reading the guest one here wiped the account's cart)
-  const [cart, setCart] = useState<CartItem[]>(() => loadLS(user ? `cart:${user.email.toLowerCase()}` : "cart", []))
+  const [cart, setCart] = useState<CartItem[]>(() => cleanCart(loadLS(user ? `cart:${user.email.toLowerCase()}` : "cart", [])))
   const [forgotEmail, setForgotEmail] = useState("")
   const [, setOrdersVersion] = useState(0)
   const [clientView, setClientView] = useState<"menu" | "orders">("menu")
@@ -155,7 +155,7 @@ function AppRoutes() {
     const fromBackend = Object.fromEntries(Object.entries(u).filter(([, v]) => v !== undefined)) as User
     const authenticatedUser = saved ? { ...saved, ...fromBackend, password: undefined } : u
     // What was added as a guest joins the account's saved cart; the guest cart is emptied
-    const accountCart = loadLS<CartItem[]>(`cart:${u.email.toLowerCase()}`, [])
+    const accountCart = cleanCart(loadLS(`cart:${u.email.toLowerCase()}`, []))
     setCart(user ? accountCart : cart.reduce(addCartItem, accountCart))
     if (!user) localStorage.removeItem("cart")
     if (authenticatedUser.mustChangePassword) setUser(authenticatedUser)
