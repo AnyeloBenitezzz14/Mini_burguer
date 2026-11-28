@@ -489,6 +489,8 @@ export default function CheckoutPage({
       if (!delivForm.direccion.trim() || !addressPartsValid) r.push("Completa la dirección de entrega (tipo de vía, número y placa) para saber a dónde llevarlo.")
       if (!selectedNeighborhood && !geocodedInsideBello) r.push("Elige tu barrio: con él calculamos el costo y el tiempo del domicilio.")
       else if (deliveryEstimate.status === "error") r.push("No pudimos calcular el costo del domicilio: toca «Reintentar» en el resumen del pedido.")
+      // Estimate ready without a cost: the neighbourhood has no rate yet (waiting won't fix it)
+      else if (deliveryEstimate.status === "ready" && !neighborhoodsLoading && displayedDeliveryCost === null) r.push("Todavía no tenemos la tarifa de domicilio para tu barrio: el costo está por confirmar. Escríbenos por WhatsApp o elige recoger en el local.")
       else if (neighborhoodsLoading || !deliveryCostConfigured) r.push("Aún estamos calculando el costo del domicilio. Espera unos segundos y vuelve a intentarlo.")
     }
     if (deposit && !needsVoucher)
@@ -2101,7 +2103,7 @@ export default function CheckoutPage({
               )}
               {isDelivery && canShowDeliveryEstimate && deliveryEstimate.status === "ready" && displayedDeliveryCost === null && (
                 <p className="text-xs" style={{ color: C.red }} role="status">
-                  No se pudo calcular el costo sin una distancia válida. Revisa la dirección para continuar.
+                  Todavía no tenemos la tarifa de domicilio para tu barrio: el costo está por confirmar. Escríbenos por WhatsApp o elige recoger en el local.
                 </p>
               )}
               {isDelivery && canShowDeliveryEstimate && deliveryEstimateError && (

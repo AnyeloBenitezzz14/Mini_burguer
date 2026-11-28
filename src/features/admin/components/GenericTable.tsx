@@ -241,6 +241,8 @@ export default function GenericTable(adminState: AdminPanelState): ReactNode {
     if (section === "producto" && rowCellIndex === 2 && !(Number(cell) > 0)) {
       return "Sin precio"
     }
+    // A neighbourhood with no rate: its clients can't order delivery until it has one
+    if (section === "domicilios" && rowCellIndex === 3 && cell === "") return "Sin tarifa · por confirmar"
     // Money columns as $13.000: product price, purchase total, delivery cost
     if (
       cell !== "" && Number.isFinite(Number(cell)) &&
