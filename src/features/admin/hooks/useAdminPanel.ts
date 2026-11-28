@@ -4435,9 +4435,11 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
     }
     return []
   }
-  // Pérdidas row: [0 insumo, 1 "0.5 kg", 4 fecha]; valued at the insumo's unit cost (fully returned = no loss)
+  // Pérdidas row: [0 insumo, 1 "0.5 kg", 4 fecha, 8 "0.2 kg" returned to the purchase]; what's left is valued at
+  // the insumo's unit cost (fully returned = no loss; partly returned = only what wasn't returned)
+  const amountOf = (v: string | number | undefined) => parseFloat(String(v ?? "").replace(",", ".")) || 0
   const lossValue = (r: (string | number)[]) =>
-    isReturnedLoss(r) ? 0 : (parseFloat(String(r[1] ?? "").replace(",", ".")) || 0) * costOf(r[0])
+    isReturnedLoss(r) ? 0 : Math.max(0, amountOf(r[1]) - amountOf(r[8])) * costOf(r[0])
   const sumIn = (start: Date, end: Date) => ({
     sales: validSales.filter((r) => within(r[3], start, end)).reduce((t, r) => t + saleTotal(r), 0),
     losses: (rows.perdidas || []).filter((r) => within(r[4], start, end)).reduce((t, r) => t + lossValue(r), 0),
