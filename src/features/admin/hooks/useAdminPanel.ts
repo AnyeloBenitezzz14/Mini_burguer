@@ -384,29 +384,36 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
         unit: String(rows.insumos?.find((supply) => supply[0] === name)?.[2] ?? "und"),
       }))
   }
+  // How many of a product its insumos in stock make (by its ficha técnica) and which insumo limits it. null without
+  // a full ficha (quantity and unit per insumo)
+  const preparable = (p: Row) => {
+    if (!String(p[9] ?? "").trim().startsWith("[")) return null
+    let units = Infinity
+    let limit: Row | undefined
+    // The store hides it as soon as one of its insumos is under its minimum (even if a few can still be made)
+    let belowMin: Row | undefined
+    for (const ingredient of getProductRecipe(p)) {
+      const supply = rows.insumos?.find((s) => normalizeName(s[0]) === normalizeName(ingredient.name))
+      const unit = String(supply?.[2] ?? "").trim()
+      const perUnit = supply && unit ? toBaseQuantity(ingredient.quantity, ingredient.unit, unit, packOf(supply)) : null
+      if (!supply || !perUnit || perUnit <= 0) return null
+      const enough = isActiveStatus(supply[12]) ? Math.floor(Math.max(0, Number(supply[4]) || 0) / perUnit + 1e-9) : 0
+      if (enough < units) {
+        units = enough
+        limit = supply
+      }
+      if (!belowMin && (Number(supply[4]) || 0) < (Number(supply[5]) || 0)) belowMin = supply
+    }
+    return limit ? { units, limit, belowMin } : null
+  }
   const notifications: AdminNotification[] = [
     // Products whose insumos in stock (by their ficha técnica) cover only a few more: LOW_PREPARABLE or fewer.
-    // Only full fichas (quantity and unit per insumo); drinks and additions have their own stock alert above
+    // Drinks and additions have their own stock alert below
     ...(rows.producto || []).flatMap((p, i) => {
-      if (!isActiveStatus(p[4]) || isSupplyProductRow(p) || [SODA_PRODUCT, ADDITION_PRODUCT].includes(String(p[1])) || !String(p[9] ?? "").trim().startsWith("["))
-        return []
-      let units = Infinity
-      let limit: Row | undefined
-      // The store hides it as soon as one of its insumos is under its minimum (even if a few can still be made)
-      let belowMin: Row | undefined
-      for (const ingredient of getProductRecipe(p)) {
-        const supply = rows.insumos?.find((s) => normalizeName(s[0]) === normalizeName(ingredient.name))
-        const unit = String(supply?.[2] ?? "").trim()
-        const perUnit = supply && unit ? toBaseQuantity(ingredient.quantity, ingredient.unit, unit, packOf(supply)) : null
-        if (!supply || !perUnit || perUnit <= 0) return []
-        const enough = isActiveStatus(supply[12]) ? Math.floor(Math.max(0, Number(supply[4]) || 0) / perUnit + 1e-9) : 0
-        if (enough < units) {
-          units = enough
-          limit = supply
-        }
-        if (!belowMin && (Number(supply[4]) || 0) < (Number(supply[5]) || 0)) belowMin = supply
-      }
-      if (!limit || units > LOW_PREPARABLE) return []
+      if (!isActiveStatus(p[4]) || isSupplyProductRow(p) || [SODA_PRODUCT, ADDITION_PRODUCT].includes(String(p[1]))) return []
+      const made = preparable(p)
+      if (!made || made.units > LOW_PREPARABLE) return []
+      const { units, limit, belowMin } = made
       const left = qtyLabel(Math.max(0, Number(limit[4]) || 0), String(limit[2] ?? ""), packOf(limit))
       const hidden = belowMin
         ? ` Oculto en la tienda: ${String(belowMin[0])} está bajo su mínimo.`
@@ -1236,6 +1243,14 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
     }
     const order = rows.pedidos?.find((candidate) => candidate[0] === sale[9])
     return getAdminOrderLines(order)
+  }
+  // Why a product can't be ordered from the panel right now ("" = it can): shown as a red ribbon on its card
+  const productBlock = (p?: Row) => {
+    if (!p) return ""
+    if (!isActiveStatus(p[4])) return "Inactivo"
+    if (String(p[10] ?? "Disponible").toLowerCase() === "no disponible") return "No disponible"
+    if (isStockedExtra(String(p[0])) || p[1] === SODA_PRODUCT) return (Number(stockOf(p[0])) || 0) <= 0 ? "Falta stock" : ""
+    return preparable(p)?.units === 0 ? "Falta stock" : ""
   }
   const getAvailableProductos = () => {
     const options = (rows.producto || [])
@@ -4863,6 +4878,7 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
     getAdminOrderLines,
     getSaleOrderLines,
     getAvailableProductos,
+    productBlock,
     getProductionOrderItems,
     getNonconformingProductOptions,
     getNonconformingItemUnit,

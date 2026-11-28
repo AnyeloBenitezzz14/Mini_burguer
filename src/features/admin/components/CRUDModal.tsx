@@ -60,6 +60,7 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
     getAutoTechVersion,
     getAvailableInsumos,
     getAvailableProductos,
+    productBlock,
     getCurrentDateTimeParts,
     getNonconformingItemUnit,
     getNonconformingItems,
@@ -851,7 +852,14 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
     ? dataFields.filter((field) => ["5", "6", "7", "8"].includes(field.key))
     : []
   const rowOffset = cfg.autoId ? 1 : 0
-  const availableProductos = isPedido ? getAvailableProductos() : []
+  // A new order shows every product: the ones that can't be ordered now go last, with a red ribbon saying why
+  const availableProductos = isPedido
+    ? [...new Set((rows.producto || []).map((row) => String(row[0] ?? "").trim()).filter(Boolean))].sort(
+        (a, b) =>
+          Number(!!productBlock(rows.producto?.find((p) => p[0] === a))) - Number(!!productBlock(rows.producto?.find((p) => p[0] === b))) ||
+          a.localeCompare(b),
+      )
+    : []
   const availableProductionProducts = isProduction
     ? getAvailableProductos()
     : []
@@ -4835,12 +4843,14 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
                               const inOrder = pedidoOrderLines
                                 .filter((line) => line.product === product && !line.parentId)
                                 .reduce((sum, line) => sum + line.quantity, 0)
+                              const blocked = productBlock(productRow)
                               return (
                                 <button
                                   key={product}
                                   type="button"
+                                  disabled={!!blocked}
                                   onClick={() => {
-                                    if (!productRow) return
+                                    if (!productRow || blocked) return
                                     const id = `order-line-${Date.now()}-${pedidoOrderLines.length}`
                                     const line: AdminOrderLine = {
                                       id,
@@ -4853,11 +4863,19 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
                                     // A meal is ready to take its additions right away
                                     setPedidoAdditionsFor(isMeal(line.category, line.product) ? id : "")
                                   }}
-                                  className="admin-card-button group relative flex min-w-0 cursor-pointer flex-col overflow-hidden rounded-xl text-left transition-transform active:scale-[0.97]"
+                                  className={`admin-card-button group relative flex min-w-0 flex-col overflow-hidden rounded-xl text-left ${blocked ? "cursor-not-allowed" : "cursor-pointer transition-transform active:scale-[0.97]"}`}
                                   style={{ background: t.card, border: `1.5px solid ${inOrder ? C.mustard : t.border}` }}
-                                  title={`Agregar ${product}`}
+                                  title={blocked ? `${product}: ${blocked.toLowerCase()}, no se puede agregar` : `Agregar ${product}`}
                                 >
-                                  <span className="block aspect-[2/1] w-full overflow-hidden" style={{ background: t.input }}>
+                                  {blocked && (
+                                    <span
+                                      className="pointer-events-none absolute -left-9 top-4 z-10 w-36 -rotate-45 py-1 text-center text-[10px] font-black uppercase tracking-wide text-white shadow-md"
+                                      style={{ background: "#dc2626" }}
+                                    >
+                                      {blocked}
+                                    </span>
+                                  )}
+                                  <span className={`block aspect-[2/1] w-full overflow-hidden ${blocked ? "opacity-45 grayscale" : ""}`} style={{ background: t.input }}>
                                     {photo ? (
                                       <img src={photo} alt="" loading="lazy" className="h-full w-full object-cover transition-transform group-hover:scale-105" />
                                     ) : (
