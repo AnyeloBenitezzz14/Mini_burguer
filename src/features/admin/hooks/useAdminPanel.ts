@@ -4443,11 +4443,13 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
     losses: (rows.perdidas || []).filter((r) => within(r[4], start, end)).reduce((t, r) => t + lossValue(r), 0),
   })
   const periodSales = validSales.filter((r) => within(r[3], period.start, period.end))
-  const periodReturns = (rows.devoluciones || []).filter((r) => within(r[5], period.start, period.end))
+  // Devoluciones row: [5 fecha, 9 estado]; an annulled one isn't a return (like a voided sale)
+  const validReturns = (rows.devoluciones || []).filter((r) => isStatusActive(r[9] || "Activa"))
+  const periodReturns = validReturns.filter((r) => within(r[5], period.start, period.end))
   const totals = sumIn(period.start, period.end)
   const prevSales = validSales.filter((r) => within(r[3], period.prevStart, period.start))
   const prevTotals = sumIn(period.prevStart, period.start)
-  const prevReturns = (rows.devoluciones || []).filter((r) => within(r[5], period.prevStart, period.start)).length
+  const prevReturns = validReturns.filter((r) => within(r[5], period.prevStart, period.start)).length
   const chart = {
     labels: period.buckets.map((b) => b.label),
     values: period.buckets.map((b) => sumIn(b.start, b.end).sales),
