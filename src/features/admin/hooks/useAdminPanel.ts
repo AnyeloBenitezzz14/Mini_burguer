@@ -6,7 +6,7 @@ import { getDashPeriod } from "@/features/admin/utils/dashboard"
 import { buildProductionRows, clientOrderToPanelRow, isOrderEditLocked, isPedidoProduction, isProductionEditLocked, isShopOrderRow, isSupplyProductRow, derivePedidoPayment, fixShiftedSale, isActiveStatus, isCounterClientRow, isNaturalSupplier, isReturnedLoss, isSuperAdminRow, nextAutoSaleCode, parseMainSupplies, parseMixedPurchasePack, parsePurchaseLines, permsFromDb, permsToDb, productionLabel, roleLabel, saleTypeOf, supplierRequiredKeys, supplyAsProduct, syncIdIndex, text, withId, withPanelId } from "@/features/admin/utils/rows"
 import { loadRegisteredClients } from "@/features/auth/services/auth.service"
 import { ADDITION_PRODUCT, SODA_PRODUCT, SODA_RE, currentCategory, isSodaName, isStockedExtra, sodaImage } from "@/features/menu/data/products"
-import { latestProofSrc, loadOrders, orderFromDb, pushOrder, readVoucher, saveOrders } from "@/features/orders/services/orders.service"
+import { latestProofSrc, loadOrders, orderFromDb, pushOrder, readVoucher, refreshOrders, saveOrders } from "@/features/orders/services/orders.service"
 import { MIXED_MODALITY, isSplitModality, isTransferPaymentMethod, orderDbId } from "@/features/orders/utils/orders"
 import { appAlert, appConfirm } from "@/shared/components/AppDialog"
 import { Ico } from "@/shared/components/icons"
@@ -308,8 +308,7 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
   // success, not on a failed load), so it never duplicates one that just didn't load. PANEL_SYNC saves it.
   useEffect(() => {
     if (!panelLoaded.current.pedidos || !panelLoaded.current.produccion) return
-    let produccion = rows.produccion || []
-    const hasProduction = (code: string) => produccion.some((op) => String(op[15] ?? "") === code)
+    const hasProduction = (code: string) => (rows.produccion || []).some((op) => String(op[15] ?? "") === code)
     const missing = (rows.pedidos || []).filter(
       (order) =>
         ["Enviada a producción", "Autorizada"].includes(String(order[9])) &&
@@ -318,13 +317,32 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
         !hasProduction(String(order[0])),
     )
     if (!missing.length) return
-    // Oldest first, so the newest order's OP ends up on top
-    for (const order of [...missing].reverse()) {
-      const lines = getAdminOrderLines(order)
-      // With the order's comment, like every other OP made from an order
-      if (lines.length) produccion = buildProductionRows(lines, produccion, String(order[0]), String(order[12] ?? ""))
+    // The server (this panel, another one or the mobile app) confirms orders and creates their OP: one may exist
+    // that just isn't reloaded here yet. Ask the server first and create only what it really doesn't have
+    let cancelled = false
+    api<DbRecord[]>(PANEL_SYNC.produccion.path)
+      .then((records) => {
+        if (cancelled) return
+        const onServer = new Set(records.map((r) => String((r.datos_panel as Row | null)?.[15] ?? "")))
+        const reallyMissing = missing.filter((order) => !onServer.has(String(order[0])))
+        if (reallyMissing.length < missing.length) loadPanel("produccion")
+        if (!reallyMissing.length) return
+        setRows((current) => {
+          let produccion = current.produccion || []
+          // Oldest first, so the newest order's OP ends up on top
+          for (const order of [...reallyMissing].reverse()) {
+            if (produccion.some((op) => String(op[15] ?? "") === String(order[0]))) continue
+            const lines = getAdminOrderLines(order)
+            // With the order's comment, like every other OP made from an order
+            if (lines.length) produccion = buildProductionRows(lines, produccion, String(order[0]), String(order[12] ?? ""))
+          }
+          return produccion === current.produccion ? current : { ...current, produccion }
+        })
+      })
+      .catch((err) => console.warn("No se pudo revisar la producción en el servidor:", err))
+    return () => {
+      cancelled = true
     }
-    if (produccion !== rows.produccion) setRows((current) => ({ ...current, produccion }))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loadedSections, rows.pedidos, rows.produccion, rows.producto])
   // Another panel (or the server) changed production, orders or sales: reload that module at once (a burst of
@@ -709,6 +727,14 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
       })
       .catch((err) => console.warn(`No se pudo cargar «${sec}» del backend:`, err))
       .finally(() => markLoaded(sec))
+  }
+  // After the server confirmed an order or moved production (POST …/estado): production first, so an order that's
+  // now «Autorizada» is never on screen without its OP; then the store orders, the panel orders, sales and stock
+  const reloadAfterServerChange = async () => {
+    await loadPanel("produccion")
+    await refreshOrders("admin").catch((err) => console.warn("No se pudieron recargar los pedidos:", err))
+    ;["pedidos", "ventas"].forEach((sec) => loadPanel(sec))
+    loadModule("insumos")
   }
   useEffect(() => {
     Object.keys(PANEL_SYNC).forEach(loadPanel)
@@ -3463,70 +3489,31 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
       return
     }
     if (storedOrder?.productionAuthorized) return
-    // One production order with every product of the order; a store order already got its own from the server
-    const existingProduction = (rows.produccion || []).filter((op) => String(op[15] ?? "") === String(order[0])).slice(0, 1)
-    const productionRecords = existingProduction.length
-      ? existingProduction
-      : buildProductionRows(requestedItems, rows.produccion || [], String(order[0])).slice(0, 1)
-    if (received !== undefined) {
-      try {
-        const saved = await api<DbRecord>(`/pedidos/${orderDbId(String(order[0]))}`, "PATCH", {
-          estado: "Confirmado",
-          valor_recibido: received,
-          produccion_autorizada: true,
-          registros_produccion: productionRecords,
-        })
-        saveOrders(loadOrders().map((item) => item.id === order[0] ? { ...item, ...orderFromDb(saved) } : item))
-      } catch (error) {
-        notifyError((error as Error).message)
-        return
-      }
-    } else saveOrders(
-      storedOrders.map((item) =>
-        item.id === order[0]
-          ? {
-              ...item,
-              status: "Confirmado",
-              ...(transferPayment && paymentStatus !== "Pagado" ? { paymentStatus: approvedPayment as "Abonado" | "Pagado" } : {}),
-              productionAuthorized: true,
-              productionRecords,
-            }
-          : item,
-      ),
-    )
-    // Approving isn't selling: the sale is created by the server only when the order is paid (a transfer is,
-    // right here). Then the sales list is reloaded so it shows up
-    if (received === undefined) await pushOrder(String(order[0]))
-    if (transferPayment && approvedPayment === "Pagado") loadPanel("ventas")
-
-    setRows((current) => {
-      const currentOrder = current.pedidos?.[orderIndex]
-      if (!currentOrder || currentOrder[0] !== order[0] || String(currentOrder[9]) === "Autorizada") {
-        return current
-      }
-      const orderRows = [...(current.pedidos || [])]
-      const updatedOrder = [...currentOrder]
-      updatedOrder[8] = transferPayment && updatedOrder[8] !== "Pagado" ? approvedPayment : updatedOrder[8]
-      if (received !== undefined) updatedOrder[14] = received
-      updatedOrder[9] = "Autorizada"
-      if (
-        transferPayment ||
-        updatedOrder[7] === "Por confirmar" ||
-        updatedOrder[7] === "Pendiente de verificación"
-      ) {
-        updatedOrder[7] = "Confirmado"
-      }
-      updatedOrder[11] = ""
-      orderRows[orderIndex] = updatedOrder
-
-      const productionRows = existingProduction.length ? current.produccion || [] : [...productionRecords, ...(current.produccion || [])]
-
-      return {
-        ...current,
-        pedidos: orderRows,
-        produccion: productionRows,
-      }
-    })
+    const orderId = String(order[0])
+    const id = isShopOrderRow(order) ? orderDbId(orderId) : order[PANEL_SYNC.pedidos.idIndex]
+    if (!id || String(id).startsWith("guardando-")) {
+      notifyError(`El pedido ${orderId} todavía se está guardando. Intenta de nuevo en unos segundos.`)
+      return
+    }
+    // 1) The payment: the server checks the proof and the amount (Pagado creates its sale)
+    try {
+      if (received !== undefined) await api(`/pedidos/${id}`, "PATCH", { valor_recibido: received })
+      else if (transferPayment && paymentStatus !== "Pagado" && approvedPayment !== paymentStatus)
+        await api(`/pedidos/${id}`, "PATCH", { estado_pago: approvedPayment })
+    } catch (error) {
+      notifyError((error as Error).message)
+      return
+    }
+    // 2) Confirm it on the server: it creates its production order (if the supplies are there), like the mobile app
+    try {
+      await api(`/pedidos/${id}/estado`, "POST", { estado: "Confirmado" })
+    } catch (error) {
+      notifyError(
+        `${received !== undefined || transferPayment ? "El pago quedó aprobado, pero el pedido" : "El pedido"} ${orderId} ` +
+          `no se pudo confirmar: ${(error as Error).message}`,
+      )
+    }
+    await reloadAfterServerChange()
   }
   // Order status -> status its production orders move to (forward only)
   const ORDER_TO_PRODUCTION: Record<string, (typeof PRODUCTION_STATUSES)[number]> = {
@@ -3666,60 +3653,23 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
       notifyError(collectedAtDoor(order) ? doorDeliveryMessage : unpaidDeliveryMessage)
       return
     }
-    // Move the order's production first; "En cocina" takes the supplies out of the stock
-    const target = fromProduction ? undefined : ORDER_TO_PRODUCTION[status]
-    const hasProductionOrder =
-      (rows.produccion || []).some((r) => String(r[15] ?? "") === orderId) ||
-      !!loadOrders().find((o) => o.id === orderId)?.productionRecords?.length
-    if (target && !hasProductionOrder && !["Cancelado", "Entregado"].includes(String(order[7]))) {
-      // Its production order is born here, already «Confirmado»; from now on neither can be edited
-      if (status !== "Confirmado") {
-        notifyError("Primero pasa el pedido a «Confirmado»: ahí se crea su orden de producción.")
+    // Confirmar y avanzar va por el servidor: crea su orden de producción (si hay stock), descuenta los insumos en
+    // cocina y mueve su venta, con las mismas reglas que la app móvil. Elegir el mismo estado pone al día la
+    // producción que se quedó atrás.
+    if (!fromProduction && ORDER_TO_PRODUCTION[status]) {
+      const id = isShopOrderRow(order) ? orderDbId(orderId) : order[PANEL_SYNC.pedidos.idIndex]
+      if (!id || String(id).startsWith("guardando-")) {
+        notifyError(`El pedido ${orderId} todavía se está guardando. Intenta de nuevo en unos segundos.`)
         return
       }
-      const lines = getAdminOrderLines(order)
-      if (!lines.length) {
-        notifyError("Este pedido no tiene productos para enviar a producción.")
+      try {
+        await api(`/pedidos/${id}/estado`, "POST", { estado: status })
+      } catch (error) {
+        notifyError(`No se pudo pasar el pedido ${orderId} a «${status}»: ${(error as Error).message}`)
         return
       }
-      const before = rows.produccion || []
-      const created = buildProductionRows(lines, before, orderId, String(order[12] ?? ""))
-        .filter((r) => !before.includes(r))
-        .slice(0, 1)
-        .map((r) => {
-          const u = [...r]
-          u[8] = "Confirmado"
-          return u
-        })
-      // Confirming sends it to the kitchen: not without the supplies to make it
-      const problem = created[0] ? productionStockProblem(created[0]) : ""
-      if (problem) {
-        notifyError(`No se puede confirmar el pedido ${orderId}: ${problem} El pedido sigue en «${String(order[7] || "Recibido")}».`)
-        return
-      }
-      saveOrders(loadOrders().map((o) => (o.id === orderId ? { ...o, productionAuthorized: true, productionRecords: created } : o)))
-      setRows((current) => ({
-        ...current,
-        produccion: [...created, ...(current.produccion || [])],
-        pedidos: (current.pedidos || []).map((r, i) => {
-          if (i !== orderIndex) return r
-          const u = [...r]
-          u[9] = "Autorizada"
-          return u
-        }),
-      }))
-    }
-    if (target) {
-      const codes = new Set([
-        ...(loadOrders().find((o) => o.id === orderId)?.productionRecords ?? []).map((r) => String(r[0])),
-        ...(rows.produccion || []).filter((r) => String(r[15] ?? "") === orderId).map((r) => String(r[0])),
-      ])
-      const rank = (s: string) => PRODUCTION_STATUSES.indexOf(s as (typeof PRODUCTION_STATUSES)[number])
-      for (const [index, row] of (rows.produccion || []).entries()) {
-        if (!codes.has(String(row[0])) || rank(String(row[8])) >= rank(target) || row[8] === "Producto no conforme") continue
-        // changeProductionStatus already told the admin why (stock, ficha técnica...)
-        if (!(await changeProductionStatus(index, target, false))) return
-      }
+      await reloadAfterServerChange()
+      return
     }
     if (String(order[7]) === status) return
     saveOrders(loadOrders().map((item) => (item.id === orderId ? { ...item, status } : item)))
@@ -4145,8 +4095,6 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
   const changeProductionStatus = async (
     rowIndex: number,
     nextStatus: (typeof PRODUCTION_STATUSES)[number],
-    // false when the order itself is changing (it moves its production order, not the other way round)
-    followOrder = true,
   ): Promise<boolean> => {
     // Whoever edits orders moves their production order too (same status), like the server allows
     if (!canDo("produccion", "EDITAR") && !canDo("pedidos", "EDITAR")) return false
@@ -4166,33 +4114,25 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
         : unpaidDeliveryMessage)
       return false
     }
-    // Supplies leave the stock once, when the order reaches «En cocina» (or jumps past it, e.g. straight to
-    // «En camino»); the backend refuses a second time for the same order
-    const rankOf = (status: string) => PRODUCTION_STATUSES.indexOf(status as (typeof PRODUCTION_STATUSES)[number])
-    const consumeStock =
-      nextStatus !== "Producto no conforme" && rankOf(nextStatus) >= rankOf("En cocina") && String(sourceRow[14]) !== "Sí"
-    // Checked again when it's confirmed: the kitchen can't take an order whose supplies aren't there
-    if (nextStatus === "Confirmado" || consumeStock) {
-      const problem = productionStockProblem(sourceRow)
-      if (problem) {
-        notifyError(`No se puede pasar a «${nextStatus}»: ${problem} La orden sigue en «${String(sourceRow[8] || "Recibido")}».`)
+    // Every step but «Producto no conforme» goes through the server: it builds the row, checks the stock, takes the
+    // supplies out in the kitchen (once), adds what a hand-made order prepared and moves its order and sale — the
+    // same rules the mobile app uses
+    if (nextStatus !== "Producto no conforme") {
+      const id = sourceRow[PANEL_SYNC.produccion.idIndex]
+      if (!id || String(id).startsWith("guardando-")) {
+        notifyError(`La orden ${String(sourceRow[0])} todavía se está guardando. Intenta de nuevo en unos segundos.`)
         return false
       }
-    }
-    const requiredSupplies = consumeStock ? (productionNeeds(sourceRow) as { needs: Map<string, { quantity: number; unit: string }> }).needs : new Map<string, { quantity: number; unit: string }>()
-    // A producto de insumo (e.g. a house sauce) that's ready: what was prepared goes into its stock, once per order.
-    // Only an order made to prepare it (not a pedido serving it) adds to its stock
-    const outOfKitchen = (status: string) => ["En camino", "Entregado"].includes(status)
-    const finishing = outOfKitchen(nextStatus) && !outOfKitchen(String(sourceRow[8])) && !isPedidoProduction(sourceRow)
-    const prepared = new Map<string, number>()
-    if (finishing) {
-      for (const item of getProductionOrderItems(sourceRow)) {
-        const supply = rows.insumos?.find((candidate) => candidate[0] === item.name && String(candidate[7]).toLowerCase() === "sí")
-        if (supply && item.quantity > 0) prepared.set(item.name, (prepared.get(item.name) ?? 0) + item.quantity)
+      try {
+        await api(`/ordenes-produccion/${id}/estado`, "POST", { estado: nextStatus })
+      } catch (err) {
+        notifyError(`No se pudo pasar la orden a «${nextStatus}»: ${(err as Error).message} La orden sigue en «${String(sourceRow[8] || "Recibido")}».`)
+        return false
       }
+      await reloadAfterServerChange()
+      return true
     }
-
-    // The order as it will be saved: status, its time, history, departure number and «supplies taken» mark
+    // «Producto no conforme»: the order is marked and a new one starts in «Confirmado» to remake it (the sync saves both)
     const currentDateTime = getCurrentDateTimeParts()
     const now = new Date()
     const realTime = `${now.getHours() % 12 || 12}:${String(now.getMinutes()).padStart(2, "0")}:${String(now.getSeconds()).padStart(2, "0")} ${now.getHours() >= 12 ? "PM" : "AM"}`
@@ -4209,98 +4149,39 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
     }
     history.push({ status: nextStatus, date: currentDateTime.date, time: realTime })
     updatedRow[12] = JSON.stringify(history)
-    updatedRow[11] = nextStatus !== "Recibido" || String(sourceRow[11]).toLowerCase() === "sí" ? "Sí" : "No"
-    if (consumeStock) updatedRow[14] = "Sí"
-    if (outOfKitchen(nextStatus)) {
-      if (!outOfKitchen(String(sourceRow[8]))) {
-        updatedRow[9] = `${currentDateTime.date} ${realTime}`
-        updatedRow[10] = Math.max(0, ...(rows.produccion || []).map((row) => Number(row[10]) || 0)) + 1
-      }
-    } else {
-      updatedRow[9] = ""
-      updatedRow[10] = 0
-    }
-
-    // Into the kitchen or finished: the server saves the status, takes the supplies out and adds what was
-    // prepared in ONE transaction (all or nothing), and refuses a status that goes back
-    const viaServer = nextStatus !== "Producto no conforme" && rankOf(nextStatus) >= rankOf("En cocina")
-    if (viaServer) {
-      const idIndex = PANEL_SYNC.produccion.idIndex
-      const id = sourceRow[idIndex]
-      if (!id) {
-        notifyError(`La orden ${String(sourceRow[0])} todavía se está guardando. Intenta de nuevo en unos segundos.`)
-        return false
-      }
-      try {
-        await api(`/ordenes-produccion/${id}/avanzar`, "POST", {
-          datos_panel: updatedRow,
-          insumos: [...requiredSupplies].map(([insumo, r]) => ({ insumo, cantidad: r.quantity })),
-          productos: [...prepared].map(([insumo, cantidad]) => ({ insumo, cantidad })),
-        })
-      } catch (err) {
-        notifyError(`No se pudo pasar la orden a «${nextStatus}»: ${(err as Error).message} La orden sigue en «${String(sourceRow[8] || "Recibido")}».`)
-        loadModule("insumos")
-        return false
-      }
-      // Already saved: the sync must not send it again
-      panelSaved.current.produccion?.set(id, JSON.stringify(updatedRow))
-      if (requiredSupplies.size || prepared.size) loadModule("insumos")
-    }
+    updatedRow[11] = "Sí"
+    updatedRow[9] = ""
+    updatedRow[10] = 0
 
     setRows((current) => {
       const productionRows = [...(current.produccion || [])]
       const currentRow = productionRows[rowIndex]
       if (!currentRow || String(currentRow[0]) !== String(sourceRow[0])) return current
-      if (consumeStock && String(currentRow[14]) === "Sí") return current
       productionRows[rowIndex] = updatedRow
-      const supplies = consumeStock
-        ? (current.insumos || []).map((supply) => {
-            const required = requiredSupplies.get(String(supply[0]))
-            if (!required) return supply
-            const updatedSupply = [...supply]
-            updatedSupply[4] = Number(updatedSupply[4]) - required.quantity
-            return updatedSupply
-          })
-        : current.insumos
-
-      if (nextStatus === "Producto no conforme") {
-        const newPriority = Math.max(0, ...productionRows.map((row) => Number(row[3]) || 0)) + 1
-        const newOrderCode = getNextProductionCode(productionRows)
-        const restartedOrder: (string | number)[] = [
-          newOrderCode,
-          updatedRow[1],
-          updatedRow[2],
-          newPriority,
-          currentDateTime.date,
-          realTime,
-          currentDateTime.date,
-          realTime,
-          "Confirmado",
-          "",
-          0,
-          "Sí",
-          JSON.stringify([{ status: "Confirmado", date: currentDateTime.date, time: realTime }]),
-          updatedRow[13],
-          "No",
-          String(updatedRow[15] ?? ""),
-          "",
-        ]
-        productionRows.push(restartedOrder)
-      }
-
-      return { ...current, produccion: productionRows, ...(supplies ? { insumos: supplies } : {}) }
+      const newPriority = Math.max(0, ...productionRows.map((row) => Number(row[3]) || 0)) + 1
+      const newOrderCode = getNextProductionCode(productionRows)
+      const restartedOrder: (string | number)[] = [
+        newOrderCode,
+        updatedRow[1],
+        updatedRow[2],
+        newPriority,
+        currentDateTime.date,
+        realTime,
+        currentDateTime.date,
+        realTime,
+        "Confirmado",
+        "",
+        0,
+        "Sí",
+        JSON.stringify([{ status: "Confirmado", date: currentDateTime.date, time: realTime }]),
+        updatedRow[13],
+        "No",
+        String(updatedRow[15] ?? ""),
+        "",
+      ]
+      productionRows.push(restartedOrder)
+      return { ...current, produccion: productionRows }
     })
-    // Its order (and the order's sale) goes to the same status, forward only: payment at delivery, the client's
-    // copy and the emails too, exactly as if the order had been changed
-    const orderCode = String(sourceRow[15] ?? "")
-    const orderIndex = (rows.pedidos || []).findIndex((order) => String(order[0]) === orderCode)
-    const orderFlow = ["Por confirmar", "Recibido", "Confirmado", "En cocina", "En camino", "Entregado"]
-    const order = rows.pedidos?.[orderIndex]
-    if (
-      followOrder && order && orderFlow.includes(nextStatus) && !["Cancelado", "Entregado"].includes(String(order[7])) &&
-      orderFlow.indexOf(nextStatus) > orderFlow.indexOf(String(order[7] || "Recibido"))
-    )
-      await setClientOrderStatus(orderIndex, nextStatus, true)
     return true
   }
   const doAnul = (sec: string, idx: number) => {
