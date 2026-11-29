@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { itemTotal } from "@/features/checkout/utils/cart"
-import { PRODUCTS, isSodaName, sodaPhoto } from "@/features/menu/data/products"
+import { PRODUCTS, additionLabel, isSodaName, sodaPhoto } from "@/features/menu/data/products"
 import OrderItemPhoto from "@/features/orders/components/OrderItemPhoto"
 import PaymentAccounts from "@/features/checkout/components/PaymentAccounts"
 import VoucherInput from "@/features/orders/components/VoucherInput"
@@ -111,7 +111,7 @@ export default function OrderDetailModal({
                               {photo ? <img src={photo} alt="" className="h-full w-full object-contain" /> : "+"}
                             </span>
                             <span className="min-w-0 flex-1 truncate">
-                              {soda ? a.name.replace(/^Gaseosa /, "") : a.name} <span style={{ color: MUTED }}>×{a.qty * i.qty}</span>
+                              {soda ? a.name.replace(/^Gaseosa /, "") : additionLabel(a.name)} <span style={{ color: MUTED }}>×{a.qty * i.qty}</span>
                             </span>
                             <span style={{ color: MUTED }}>+{fmt(a.price * a.qty * i.qty)}</span>
                           </div>

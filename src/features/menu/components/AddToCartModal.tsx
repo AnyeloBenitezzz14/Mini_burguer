@@ -81,7 +81,7 @@ export default function AddToCartModal({
   // [, sabor, tamaño] when the product is a soda («Gaseosa Coca-Cola (1.5 L)»)
   const sodaParts = SODA_RE.exec(product.name)
   // A litre of Hit comes in several flavours: the client picks one (it goes in the line's note)
-  const isHit = /^hit\b/i.test(product.name.trim())
+  const isHit = /^(?:jugo\s+)?hit\b/i.test(product.name.trim())
   const [hitFlavor, setHitFlavor] = useState(() => {
     const savedFlavor = /Sabor: (.+)/.exec(initial?.note ?? "")?.[1]?.trim()
     return HIT_FLAVORS.find((flavor) => flavor === savedFlavor) ?? HIT_FLAVORS[0]
@@ -106,11 +106,17 @@ export default function AddToCartModal({
     ? ADDITIONS.filter((addition) => !["queso", "tocineta"].includes(normalizeName(addition.name)))
     : ADDITIONS
   // Each unit of the line carries these additions: never more in total than what was bought
-  const addMax = (a: (typeof ADDITIONS)[number]) => (a.stock != null ? Math.floor(a.stock / Math.max(1, qty)) : 99)
+  const addMax = (a: { stock?: number }) => (a.stock != null ? Math.floor(a.stock / Math.max(1, qty)) : 99)
   const addTotal = availableAdditions.reduce(
     (s, a) => s + (addQtys[a.name] || 0) * a.price,
     0,
   )
+  const otherDrinks = MENU_EXTRAS.filter((item) => item.cat === "bebidas" && !SODA_RE.test(item.name) && !item.soldOut)
+  const selectedOtherDrinks = otherDrinks.map((drink) => ({
+    name: drink.name,
+    qty: Math.min(addQtys[drink.name] || 0, addMax(drink)),
+    price: drink.price,
+  })).filter((drink) => drink.qty > 0)
   const beverageTotal = BEVERAGES.reduce(
     (total, flavor) =>
       total +
@@ -120,7 +126,7 @@ export default function AddToCartModal({
           (addQtys[`Gaseosa ${flavor} ${size.id}`] || 0) * sodaPrice(flavor, size),
         0,
       ),
-    0,
+    selectedOtherDrinks.reduce((total, drink) => total + drink.qty * drink.price, 0),
   )
   // Sizes with at least one flavour in stock (a size where everything sold out isn't offered)
   const sizesInStock = BEVERAGE_SIZES.filter(
@@ -136,7 +142,7 @@ export default function AddToCartModal({
           sizeTotal + (addQtys[`Gaseosa ${flavor} ${size.id}`] || 0),
         0,
       ),
-    0,
+    selectedOtherDrinks.reduce((total, drink) => total + drink.qty, 0),
   )
   const salchipapas = isMegaGourmet ? allMenuProducts().filter((item) => item.cat === "salchipapas") : []
   const megaGourmet = salchipapas.find((item) => MEGA_GOURMET.test(normalizeName(item.name)))
@@ -179,7 +185,7 @@ export default function AddToCartModal({
         price: sodaPrice(flavor, size),
       })).filter((b) => b.qty > 0),
     )
-    onAdd(orderProduct, qty, selSauces, [...adds, ...beverages], isHit ? `Sabor: ${hitFlavor}` : undefined)
+    onAdd(orderProduct, qty, selSauces, [...adds, ...beverages, ...selectedOtherDrinks], isHit ? `Sabor: ${hitFlavor}` : undefined)
     close()
   }
   // Closing takes back this page's history step; the «popstate» then calls onClose
@@ -577,17 +583,19 @@ export default function AddToCartModal({
                         className="flex min-w-0 items-center justify-between gap-2 rounded-xl py-1.5 pl-3 pr-1.5 transition-colors"
                         style={{ border: `1.5px solid ${q ? C.mustard : BORDER}`, background: q ? `${C.mustard}12` : SOFT, opacity: soldOut ? 0.6 : 1 }}
                       >
+                        {a.img && <img src={a.img} alt="" className="h-10 w-10 shrink-0 rounded-lg object-cover" loading="lazy" />}
                         <div className="flex min-w-0 flex-1 flex-col">
                           {/* Tap the name: its picture and description in a small window */}
                           <button
                             type="button"
                             onClick={() => setInfoAddition(a.name)}
-                            aria-label={`Ver foto y descripción de ${a.name}`}
+                            aria-label={`Ver foto y descripción de ${a.label ?? a.name}`}
                             className="line-clamp-2 cursor-pointer text-left text-sm font-semibold leading-tight underline-offset-2 hover:underline"
                             style={{ color: TEXT }}
                           >
-                            {a.name}
+                            {a.label ?? a.name}
                           </button>
+                          {a.desc && <span className="whitespace-pre-line break-words text-xs" style={{ color: MUTED }}>{a.desc}</span>}
                           <span className="text-xs font-bold leading-tight" style={{ color: C.mustard }}>
                             +{fmt(a.price)}
                             {soldOut ? (
@@ -606,10 +614,26 @@ export default function AddToCartModal({
             )}
 
             {!isMenuExtra && (
-              <Section id="sec-drinks" wide title="Bebidas" hint={BEVERAGES.length && sizesInStock.length ? `${BEVERAGES.length} sabores · desde ${fmt(Math.min(...sizesInStock.map((z) => z.price)))}` : "Acompaña tu pedido con una gaseosa fría"} summary={selectedBeverageCount ? `${selectedBeverageCount} ${selectedBeverageCount === 1 ? "bebida" : "bebidas"} · +${fmt(beverageTotal)}` : undefined} count={selectedBeverageCount ? `${selectedBeverageCount}` : undefined}>
-                {!BEVERAGES.length || !BEVERAGE_SIZES.length ? (
+              <Section id="sec-drinks" wide title="Bebidas" hint={BEVERAGES.length && sizesInStock.length ? `${BEVERAGES.length} sabores · desde ${fmt(Math.min(...sizesInStock.map((z) => z.price)))}` : "Acompaña tu pedido con una bebida fría"} summary={selectedBeverageCount ? `${selectedBeverageCount} ${selectedBeverageCount === 1 ? "bebida" : "bebidas"} · +${fmt(beverageTotal)}` : undefined} count={selectedBeverageCount ? `${selectedBeverageCount}` : undefined}>
+                {otherDrinks.length > 0 && (
+                  <div className="mb-3 grid gap-2 sm:grid-cols-2">
+                    {otherDrinks.map((drink) => (
+                      <div key={drink.id} className="flex min-w-0 items-center gap-2 rounded-xl p-2" style={{ background: SOFT }}>
+                        {drink.img && <img src={drink.img} alt="" className="h-11 w-11 shrink-0 rounded-lg object-contain" loading="lazy" />}
+                        <div className="min-w-0 flex-1">
+                          <div className="text-sm font-semibold" style={{ color: TEXT }}>{drink.name}</div>
+                          {drink.desc && <div className="line-clamp-2 text-xs" style={{ color: MUTED }}>{drink.desc}</div>}
+                          <span className="text-xs font-bold" style={{ color: C.mustard }}>+{fmt(drink.price)}</span>
+                        </div>
+                        <QtyStepper value={Math.min(addQtys[drink.name] || 0, addMax(drink))} onChange={(n) => setAdd(drink.name, n)} max={addMax(drink)} label={drink.name} color={C.mustard} text={TEXT} />
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {!BEVERAGES.length || !sizesInStock.length ? (
+                  !otherDrinks.length &&
                   <p className="rounded-2xl px-3 py-4 text-center text-sm" style={{ background: SOFT, color: MUTED }}>
-                    Por ahora no hay gaseosas disponibles.
+                    Por ahora no hay bebidas disponibles.
                   </p>
                 ) : (
                   <>
@@ -727,7 +751,6 @@ export default function AddToCartModal({
       {infoAddition && (() => {
         const a = availableAdditions.find((x) => x.name === infoAddition)
         if (!a) return null
-        const extra = MENU_EXTRAS.find((x) => normalizeName(x.name) === normalizeName(a.name))
         const q = addQtys[a.name] || 0
         const soldOut = a.stock != null && a.stock <= 0
         return (
@@ -741,8 +764,8 @@ export default function AddToCartModal({
           >
             <div className="w-full max-w-sm overflow-hidden rounded-3xl shadow-[0_30px_80px_-30px_rgba(0,0,0,0.6)]" style={{ background: CARD }}>
               <div className="relative flex h-48 items-center justify-center overflow-hidden" style={{ background: dark ? "#1E1C18" : "#2A2420" }}>
-                {extra?.img ? (
-                  <img src={extra.img} alt={a.name} className="h-full w-full object-cover" />
+                {a.img ? (
+                  <img src={a.img} alt={a.label ?? a.name} className="h-full w-full object-cover" />
                 ) : (
                   <span className="text-5xl" aria-hidden="true">🍔</span>
                 )}
@@ -758,10 +781,10 @@ export default function AddToCartModal({
               </div>
               <div className="px-5 pb-5 pt-4">
                 <div className="flex items-baseline justify-between gap-3">
-                  <h3 className="text-lg font-bold leading-tight" style={{ color: TEXT }}>{a.name}</h3>
+                  <h3 className="text-lg font-bold leading-tight" style={{ color: TEXT }}>{a.label ?? a.name}</h3>
                   <span className="flex-shrink-0 text-base font-bold" style={{ color: C.mustard }}>+{fmt(a.price)}</span>
                 </div>
-                <p className="mt-1.5 text-sm" style={{ color: MUTED }}>{extra?.desc || "Adición para tu producto."}</p>
+                {a.desc && <p className="mt-1.5 max-h-[35dvh] overflow-y-auto whitespace-pre-line break-words text-sm" style={{ color: MUTED }}>{a.desc}</p>}
                 {soldOut ? (
                   <p className="mt-2 text-xs font-semibold" style={{ color: C.red }}>Agotada por ahora</p>
                 ) : a.stock != null && a.stock <= 10 ? (

@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { activeCartItemsFirst, cartTotal, itemTotal } from "@/features/checkout/utils/cart"
 import AddToCartModal from "@/features/menu/components/AddToCartModal"
-import { PRODUCTS, allMenuProducts, isSodaName } from "@/features/menu/data/products"
+import { PRODUCTS, additionLabel, allMenuProducts, isSodaName } from "@/features/menu/data/products"
 import { Ico } from "@/shared/components/icons"
 import { C } from "@/shared/styles/theme"
 import type { CartItem } from "@/shared/types"
@@ -99,7 +99,7 @@ export default function CartSummary({
                   </span>
                   {item.additions && item.additions.length > 0 && (
                     <span className="block text-xs truncate" style={{ color: MUTED }}>
-                      +{item.additions.map((a) => a.name).join(", ")}
+                      +{item.additions.map((a) => additionLabel(a.name)).join(", ")}
                     </span>
                   )}
                   {!!item.without?.length && (
@@ -186,7 +186,7 @@ export default function CartSummary({
                 <div className="min-w-0 space-y-2">
                   {([
                     ["Salsas", (item.sauces ?? []).map((s) => ({ key: s, label: s }))],
-                    ["Adiciones", (item.additions ?? []).map((a) => ({ key: a.name, label: `${a.name} ×${a.qty}`, price: a.price * a.qty }))],
+                    ["Adiciones", (item.additions ?? []).map((a) => ({ key: a.name, label: `${additionLabel(a.name)} ×${a.qty}`, price: a.price * a.qty }))],
                   ] as const).map(([title, chips]) => (
                     <div key={title}>
                       <span className="mb-1 block text-[11px] font-bold uppercase tracking-wide" style={{ color: TEXT }}>

@@ -26,7 +26,8 @@ import mediumHotDogImg from "@/imports/perro-mediano.png"
 import granPerraImg from "@/imports/gran-perra.png"
 import perraPequenaImg from "@/imports/perra-pequena.png"
 import superPerraImg from "@/imports/perra.jpg"
-import { ADDITIONS, BEVERAGES, BEVERAGE_ORDER, BEVERAGE_SIZES, EXTRA_CATS, MENU_CAT_ID, MENU_EXTRAS, PRODUCTS, SAUCES, SODA_INFO, SODA_RE, allMenuProducts, beverageImage, currentCategory, sizeMl } from "@/features/menu/data/products"
+import hitMoraImg from "@/imports/bebidas/hit-mora.jpg"
+import { ADDITIONS, BEVERAGES, BEVERAGE_ORDER, BEVERAGE_SIZES, EXTRA_CATS, MENU_CAT_ID, MENU_EXTRAS, PRODUCTS, SAUCES, SODA_INFO, SODA_RE, allMenuProducts, beverageImage, currentCategory, describeAddition, sizeMl } from "@/features/menu/data/products"
 import { api, imageUrl } from "@/shared/services/api"
 import type { CartItem, CatalogItem } from "@/shared/types"
 import { fmt, normalizeName } from "@/shared/utils/format"
@@ -95,7 +96,14 @@ export async function loadMenu() {
   const soldOut = new Set(sodaStock.filter((g) => g.agotada).map((g) => normalizeName(g.nombre)))
   const stockOf = new Map(sodaStock.map((g) => [normalizeName(g.nombre), g.stock]))
   // The route also brings the additions' stock (they are bought in Compras like the sodas)
-  ADDITIONS.splice(0, ADDITIONS.length, ...inCat("Adiciones").map((p) => ({ name: p.nombre, price: p.precio, stock: stockOf.get(normalizeName(p.nombre)) })))
+  const additions = inCat("Adiciones").map((p) => describeAddition({
+    name: p.nombre,
+    price: p.precio,
+    stock: stockOf.get(normalizeName(p.nombre)),
+    desc: p.descripcion?.trim() || p.ingredientes?.join(", "),
+    img: imageUrl(p.imagenes[0]),
+  }))
+  ADDITIONS.splice(0, ADDITIONS.length, ...additions)
   SODA_INFO.clear()
   if (sodaProducts.length) {
     sodaProducts.forEach((s) =>
@@ -126,11 +134,12 @@ export async function loadMenu() {
           desc: item.descripcion || "",
           price: item.precio,
           priceStr: fmt(item.precio),
-          img: imageUrl(item.imagenes[0]) || (soda ? beverageImage(soda[1], soda[2]) || "" : ""),
+          img: imageUrl(item.imagenes[0]) || (soda ? beverageImage(soda[1], soda[2]) || "" : /\bhit\b/i.test(item.nombre) ? hitMoraImg : ""),
           cat: normalizeName(item.categoria).replace(/\s+/g, "-"),
           badge: item.etiqueta || "",
           // Every drink is bought with its own stock (sodas, Hit, Mr. Tea...): with none left it isn't offered
           soldOut: item.categoria === "Bebidas" && soldOut.has(normalizeName(item.nombre)),
+          stock: stockOf.get(normalizeName(item.nombre)),
         }
       }),
   )

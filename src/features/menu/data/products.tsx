@@ -44,7 +44,34 @@ export const SAUCES = [
 ]
 
 // `stock`: bought units left (loadMenu); undefined = not controlled
-export const ADDITIONS: { name: string; price: number; stock?: number }[] = [
+const additionDetails: Record<string, { label?: string; desc?: string; photo: string }> = {
+  queso: { desc: "Porción extra de queso.", photo: "queso" },
+  tocineta: { desc: "Tiras de tocineta de cerdo doradas y crujientes.", photo: "tocineta" },
+  ensalada: { desc: "Porción de repollo y zanahoria con salsa dulce.", photo: "ensalada-repollo-zanahoria" },
+  carne: { label: "Carne de hamburguesa", desc: "Una porción extra de carne de hamburguesa.", photo: "carne" },
+  "salchicha x3": { label: "3 salchichas", desc: "Porción de tres salchichas.", photo: "salchicha" },
+  cebolla: { label: "Cebolla marinada", desc: "Porción de cebolla marinada al estilo de la casa.", photo: "cebolla" },
+  "1 huevo": { label: "1 huevo de gallina", desc: "Porción de un huevo de gallina.", photo: "huevo" },
+  "5 huevos": { label: "5 huevos de gallina", desc: "Porción de cinco huevos de gallina.", photo: "huevo" },
+}
+
+export type MenuAddition = { name: string; label?: string; price: number; stock?: number; desc?: string; img?: string }
+
+export const describeAddition = (addition: MenuAddition): MenuAddition => {
+  const key = normalizeName(addition.name)
+  const details = additionDetails[key === "cebolla marinada" ? "cebolla" : key]
+  if (!details) return addition
+  return {
+    ...addition,
+    label: details.label,
+    desc: addition.desc || details.desc,
+    img: addition.img || `/adiciones/${details.photo}.jpg`,
+  }
+}
+
+export const additionLabel = (name: string) => additionDetails[normalizeName(name)]?.label ?? name
+
+export const ADDITIONS: MenuAddition[] = [
   { name: "Queso", price: 8000 },
   { name: "Tocineta", price: 8000 },
   { name: "Ensalada", price: 8000 },
@@ -52,7 +79,7 @@ export const ADDITIONS: { name: string; price: number; stock?: number }[] = [
   { name: "Salchicha x3", price: 8000 },
   { name: "Cebolla", price: 8000 },
   { name: "1 Huevo", price: 900 },
-]
+].map(describeAddition)
 
 export const BEVERAGES = ["Coca-Cola", "Colombiana", "Pepsi", "Manzana", "Uva", "Naranja"]
 

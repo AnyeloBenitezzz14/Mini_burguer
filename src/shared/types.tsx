@@ -139,6 +139,7 @@ export type Product = {
   cat: string
   badge: string
   soldOut?: boolean
+  stock?: number
   // Recipe ingredients the customer can ask to leave out
   ingredients?: string[]
 }

@@ -618,7 +618,6 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
     cfg.statusIndex !== undefined && row ? String(row[cfg.statusIndex] ?? "") : ""
   const dataFields = cfg.fields.filter((f) => f.type !== "image")
   const productCategory = normalizeName(currentCategory(String(isView ? row?.[1] ?? "" : formData["1"] ?? "")))
-  // An addition (Queso, Tocineta...) is only name, category and price: no photo, description nor ficha técnica
   const isAdditionForm = isProduct && !isView && formData["1"] === ADDITION_PRODUCT
   const isSupplyProductView = isProduct && isView && isSupplyProductRow(row ?? undefined)
   // The insumo behind a producto de insumo shown in Productos (same record, managed in Insumos)
@@ -668,7 +667,7 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
       : dataFields
   const productMainFields = isProduct
     ? dataFields.filter(
-        (field) => ["0", "1", "2", ...(isAdditionForm ? [] : ["3"]), "10", ...(formData["1"] === SODA_PRODUCT ? ["14"] : [])].includes(field.key),
+        (field) => ["0", "1", "2", "3", "10", ...(formData["1"] === SODA_PRODUCT ? ["14"] : [])].includes(field.key),
       )
     : dataFields
   // A drink (category «Bebidas») is a finished product: no ficha técnica, its own compact layout
@@ -766,7 +765,8 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
                 setFormFieldErrors(validateManagedForm(modal.section, formData, modal.mode))
               }
               aria-invalid={!!formFieldErrors[f.key]}
-              rows={isPurchaseModule || isProduct ? 2 : 3}
+              rows={isAdditionForm ? 4 : isPurchaseModule || isProduct ? 2 : 3}
+              placeholder={isAdditionForm && f.key === "3" ? "Ingredientes, cantidad y cómo se sirve" : undefined}
               className="w-full min-w-0 px-3.5 py-2.5 rounded-xl text-sm outline-none resize-none"
               style={{
                 background: t.input,
@@ -842,7 +842,7 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
         </span>
         <span>
           <strong className="block text-sm" style={{ color: t.text }}>Una adición se suma a un plato y se cobra aparte</strong>
-          Aparece al armar un pedido (Queso, Tocineta…). No lleva foto, descripción ni ficha técnica: solo su nombre y su precio.
+          Indica qué ingredientes incluye la adición, el tamaño de la porción y cómo se prepara o se sirve.
         </span>
       </div>
     )}
@@ -932,7 +932,7 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
               reader.readAsDataURL(file)
             }
           }} />
-          <input type="url" placeholder="O pega una URL del comprobante" value={paymentProofDraft.startsWith("data:") ? "" : paymentProofDraft} onChange={(event) => setPaymentProofDraft(event.target.value)} className="min-w-0 flex-1 rounded-lg px-3 py-2 text-xs" style={{ background: t.input, border: `1px solid ${t.inputB}`, color: t.text }} />
+          {modal.mode !== "add" && <input type="url" placeholder="O pega una URL del comprobante" value={paymentProofDraft.startsWith("data:") ? "" : paymentProofDraft} onChange={(event) => setPaymentProofDraft(event.target.value)} className="min-w-0 flex-1 rounded-lg px-3 py-2 text-xs" style={{ background: t.input, border: `1px solid ${t.inputB}`, color: t.text }} />}
         </div>
       )}
     </div>
@@ -1543,11 +1543,11 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
                     })()}
                   </div>
                 )}
-                {!isView && !isAdditionForm && (
+                {!isView && (
                   // Photo in the same place as in the detail; click (or drop) to change it
                   <div className="flex flex-col gap-2">
                     <label className="text-xs font-semibold" style={{ color: formFieldErrors.img ? C.red : t.muted }}>
-                      Foto del producto{modal.mode === "add" && !sodaImage(formData["0"]) && " *"}
+                      Foto del producto{modal.mode === "add" && !isAdditionForm && !sodaImage(formData["0"]) && " *"}
                     </label>
                     <div
                       role="button"
