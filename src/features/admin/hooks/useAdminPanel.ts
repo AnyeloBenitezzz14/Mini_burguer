@@ -762,7 +762,12 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
           const orderHasSale =
             !!orderCode && orderCode !== "Sin pedido" &&
             (rows.ventas || []).some((other) => other !== row && String(other[9] ?? "") === orderCode)
-          if (!failedCreates.current.has(row) && !orderHasSale) created.push(row)
+          // A panel order whose code is already saved is a stale copy (e.g. a row from before its id moved to another
+          // cell): never created again. On 28/11 that made ~110 copies of each panel order
+          const orderAlreadySaved =
+            sec === "pedidos" &&
+            (rows.pedidos || []).some((other) => other !== row && other[0] === row[0] && !!other[spec.idIndex])
+          if (!failedCreates.current.has(row) && !orderHasSale && !orderAlreadySaved) created.push(row)
         }
         else if (String(id).startsWith("guardando-")) continue
         else {
