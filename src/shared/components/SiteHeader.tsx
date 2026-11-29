@@ -73,7 +73,7 @@ export default function SiteHeader({
               <div
                 className="landing-brand-subtitle"
                 style={{
-                  color: scrolled ? MUTED : "#fff",
+                  color: scrolled && !dark ? MUTED : "#fff",
                 }}
               >
                 MINI BURGUER
@@ -87,7 +87,7 @@ export default function SiteHeader({
                 href={l.href}
                 onClick={(e) => go(e, l.href)}
                 className="text-base font-medium hover:opacity-60 transition-opacity"
-                style={{ color: l.label === "Menú" ? (scrolled ? "#18140A" : "#fff") : scrolled ? TEXT : "#fff" }}
+                style={{ color: scrolled ? TEXT : "#fff" }}
               >
                 {l.label}
               </a>
@@ -178,7 +178,7 @@ export default function SiteHeader({
                 href={l.href}
                 onClick={(e) => go(e, l.href)}
                 className="text-base font-semibold py-3 px-3 rounded-xl"
-                style={{ color: l.label === "Menú" ? "#18140A" : TEXT, borderBottom: `1px solid ${BORDER}` }}
+                style={{ color: TEXT, borderBottom: `1px solid ${BORDER}` }}
               >
                 {l.label}
               </a>

@@ -39,7 +39,7 @@ export default function SiteFooter({ onLicenses }: { onLicenses: () => void }) {
                 </div>
                 <div
                   className="text-sm font-medium"
-                  style={{ color: "rgba(250,243,224,0.4)" }}
+                  style={{ color: "#fff" }}
                 >
                   de las Mini Burguer
                 </div>

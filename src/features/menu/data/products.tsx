@@ -1,19 +1,21 @@
 import traditionalBurgerImg from "@/imports/burguer tradicional.jpg"
 import miniBurgerImg from "@/imports/hamburguesa mini.jpg"
+import tunaBurgerImg from "@/imports/hamburguesa-atun.png"
 import superMiniBurgerImg from "@/imports/burguer-super-mini.png"
 import simpleBurgerImg from "@/imports/burguer-sencilla.png"
 import doubleBurgerImg from "@/imports/burguer-doble.png"
 import chickenBurgerImg from "@/imports/burguer-de-pollo.png"
 import mixedBurgerImg from "@/imports/burguer-mixta.png"
 import tripleBurgerImg from "@/imports/burguer-triple.png"
-import arepaGourmetImg from "@/imports/arepa rellena.jpg"
+import arepaMixtaImg from "@/imports/arepa-mixta.png"
+import newArepaGourmetImg from "@/imports/arepa-gourmet.png"
 import arepaSencillaImg from "@/imports/arepa-sencilla.png"
 import arepaEspecialImg from "@/imports/arepa-especial.png"
 import arepaDesmechadaImg from "@/imports/arepa-desmechada.png"
 import pataconMixtoImg from "@/imports/patacon-mixto.png"
 import pataconRancheroImg from "@/imports/patacon-ranchero.png"
 import chuzoDeCerdoImg from "@/imports/chuzo-de-cerdo.png"
-import chuzoDePolloImg from "@/imports/chuzo de pollo.jpg"
+import chuzoDePolloImg from "@/imports/chuzo-de-pollo.png"
 import superPerroImg from "@/imports/super-perro.png"
 import specialSalchipapaImg from "@/imports/salchipapas especial.png"
 import simpleSalchipapaImg from "@/imports/salchipapa-sencilla.png"
@@ -27,7 +29,9 @@ import granPerraImg from "@/imports/gran-perra.png"
 import perraPequenaImg from "@/imports/perra-pequena.png"
 import superPerraImg from "@/imports/perra.jpg"
 import type { Product } from "@/shared/types"
-import { normalizeName } from "@/shared/utils/format"
+import { fmt, normalizeName } from "@/shared/utils/format"
+
+export const isRedSauce = (name: string) => /^(?:salsa )?roja$/.test(normalizeName(name))
 
 export const SAUCES = [
   "Salsa de la casa",
@@ -35,7 +39,6 @@ export const SAUCES = [
   "Chowy",
   "Ajo",
   "Rosada",
-  "Roja",
   "Piña",
   "Tomate",
   "Mostaza",
@@ -123,13 +126,116 @@ export const beverageImage = (flavor: string, sizeLabel?: string) => {
 }
 
 // ── Products ───────────────────────────────────────────────────────────────────
+export const MENU_PRODUCT_DESCRIPTIONS = new Map([
+  ["chuzo de pollo", "Pollo, ensalada, una porción de papas a la francesa y arepa con queso. Salsas a gusto."],
+  ["chuzo de cerdo", "Cerdo, ensalada, una porción de papas a la francesa y arepa con queso. Salsas a gusto."],
+  ["patacon mixto", "Pollo, cerdo, res, tocineta y queso. Salsas a gusto."],
+  ["patacon ranchero", "Pollo, cerdo, res, salchicha ranchera y queso. Salsas a gusto."],
+  ["arepa sencilla", "Arepa tela, queso, carne de hamburguesa, tocineta y salsas a gusto."],
+  ["arepa especial", "Arepa, queso, carne de hamburguesa, tocineta, ensalada, ripio y salsas a gusto."],
+  ["arepa desmechada", "Arepa tela, queso, carne desmechada mixta de pollo, res y cerdo, tocineta y salsas a gusto."],
+])
+
+export const MIXED_STUFFED_AREPA = {
+  name: "Arepa MIXTA (rellena)",
+  desc: "Arepa rellena de carne mixta desmechada de pollo, res y cerdo, con queso y tocineta. Salsas a gusto.",
+  price: 18000,
+  priceStr: "$18.000",
+}
+
+export const GOURMET_AREPA: Product = {
+  id: -1,
+  name: "Arepa Gourmet",
+  desc: "Arepa tela, queso, trocitos de pollo, cerdo, jamón y maicitos. Salsas a gusto.",
+  price: 18000,
+  priceStr: "$18.000",
+  img: newArepaGourmetImg,
+  cat: "arepa-rellena",
+  badge: "Gourmet",
+}
+
+export const MEGA_TRADITIONAL_NAME = "Salchipapa Mega Tradicional"
+export const PERSONAL_GOURMET_NAME = "Salchipapa Mega"
+
+export const SALCHIPAPA_DETAILS = {
+  "sencilla": { desc: "Papas, salchicha, 1 huevo de codorniz y 1 nugget de pollo.", price: 13000, priceStr: fmt(13000) },
+  "especial": { desc: "Papas, salchicha, 2 huevos de codorniz, 1 nugget de pollo, queso y tocineta.", price: 16000, priceStr: fmt(16000) },
+  "mega tradicional": { desc: "Papas, salchicha, 3 huevos de codorniz, 1 nugget de pollo, queso, tocineta y 1 carne de hamburguesa picada.", price: 20000, priceStr: fmt(20000) },
+  "mega gourmet": { desc: "Papas, salchicha, 3 huevos de codorniz, trocitos de pollo, cerdo, jamón y maicitos. Queso o tocineta.", price: 23000, priceStr: fmt(23000) },
+  "mega gourmet con queso y tocineta": { desc: "Papas, salchicha, 3 huevos de codorniz, trocitos de pollo, cerdo, jamón y maicitos, con queso y tocineta.", price: 27000, priceStr: fmt(27000) },
+  "especial gourmet": { desc: "Tamaño personal. Papas, salchicha, 2 huevos de codorniz, trocitos de pollo, cerdo, jamón y maicitos. Queso o tocineta.", price: 20500, priceStr: fmt(20500) },
+  "super gourmet": { desc: "Mega Gourmet con queso y tocineta, más una porción de carne desmechada mixta de pollo, res y cerdo. Salsas a gusto.", price: 33000, priceStr: fmt(33000) },
+}
+
+export const PERRA_DETAILS = {
+  "perra pequena": { desc: "Pan, queso, tocineta, ensalada y ripio. Salsas a gusto.", price: 14500, priceStr: fmt(14500) },
+  "gran perra": { desc: "Pan, queso, tocineta, ensalada y ripio. Salsas a gusto.", price: 15500, priceStr: fmt(15500) },
+  "super perra": { desc: "Pan, queso, doble tocineta, ensalada y ripio. Salsas a gusto.", price: 17500, priceStr: fmt(17500) },
+}
+
+const HOT_DOG_DETAILS = new Map([
+  ["perro mediano", { price: 14500, singleToppingPrice: 14000 }],
+  ["gran perro", { price: 15500, singleToppingPrice: 15000 }],
+  ["super perro", { price: 17500, singleToppingPrice: 17500 }],
+])
+
+export const hotDogDetails = (name: string, topping = "Queso y tocineta") => {
+  const details = HOT_DOG_DETAILS.get(normalizeName(name).replace(/^perro\.mediano$/, "perro mediano"))
+  if (!details) return
+  const price = topping === "Queso y tocineta" ? details.price : details.singleToppingPrice
+  return {
+    desc: `Pan, salchicha, ensalada y ${topping.toLowerCase()}. Salsas al gusto.`,
+    price,
+    priceStr: fmt(price),
+  }
+}
+
+const BURGER_DETAILS = new Map([
+  ["mini", { price: 13000, filling: "carne, queso y tocineta", singleToppingPrice: 12500 }],
+  ["sencilla", { price: 14500, filling: "carne" }],
+  ["tradicional", { price: 16000, filling: "carne, queso y tocineta", singleToppingPrice: 15500 }],
+  ["doble", { price: 18500, filling: "2 carnes, doble queso y doble tocineta" }],
+  ["triple", { price: 20500, filling: "triple carne, triple queso y triple tocineta" }],
+  ["pollo", { price: 17500, filling: "carne de pollo, queso y tocineta" }],
+  ["mixta", { price: 20000, filling: "pechuga, carne de hamburguesa, queso y tocineta" }],
+  ["atun y queso", { price: 17500, filling: "atún y queso" }],
+])
+
+export const burgerDetails = (name: string, topping = "Queso y tocineta") => {
+  const key = normalizeName(name)
+    .replace(/^hamburguesa (?:de )?/, "")
+    .replace(/^mini (?:burguer|burger)$/, "mini")
+    .replace(/^atun(?: con queso)?$/, "atun y queso")
+    .replace(/^sencilla \(tamano tradicional\)$/, "sencilla")
+  const details = BURGER_DETAILS.get(key)
+  if (!details) return
+  const singleTopping = details.singleToppingPrice && topping !== "Queso y tocineta"
+  const filling = singleTopping ? `carne y ${topping.toLowerCase()}` : details.filling
+  const price = singleTopping ? details.singleToppingPrice! : details.price
+  return {
+    desc: `Pan, ensalada (repollo o lechuga), ripio de papa y ${filling}. Salsas al gusto.${key === "mixta" ? " Cebolla a gusto." : ""}`,
+    price,
+    priceStr: fmt(price),
+  }
+}
+
+export const isTunaBurgerName = (name: string) =>
+  /^(?:hamburguesa (?:de )?)?atun(?: (?:y|con) queso)?$/.test(normalizeName(name))
+
+export const TUNA_BURGER: Product = {
+  id: -3,
+  name: "Hamburguesa de Atún y Queso",
+  ...burgerDetails("Hamburguesa de Atún y Queso")!,
+  img: tunaBurgerImg,
+  cat: "hamburguesas",
+  badge: "",
+}
+
 export const PRODUCTS: Product[] = [
   {
     id: 1,
     name: "Mini",
-    desc: "Hamburguesa pequeña de la casa con salsa secreta.",
-    price: 13000,
-    priceStr: "$13.000",
+    ...burgerDetails("Mini")!,
     img: miniBurgerImg,
     cat: "hamburguesas",
     badge: "Favorita",
@@ -137,9 +243,7 @@ export const PRODUCTS: Product[] = [
   {
     id: 2,
     name: "Sencilla",
-    desc: "Carne de la casa, vegetales frescos y salsas.",
-    price: 14500,
-    priceStr: "$14.500",
+    ...burgerDetails("Sencilla")!,
     img: simpleBurgerImg,
     cat: "hamburguesas",
     badge: "",
@@ -147,9 +251,7 @@ export const PRODUCTS: Product[] = [
   {
     id: 3,
     name: "Tradicional",
-    desc: "Carne, queso cheddar y tocineta crujiente.",
-    price: 16000,
-    priceStr: "$16.000",
+    ...burgerDetails("Tradicional")!,
     img: traditionalBurgerImg,
     cat: "hamburguesas",
     badge: "",
@@ -167,9 +269,7 @@ export const PRODUCTS: Product[] = [
   {
     id: 5,
     name: "Doble",
-    desc: "Doble carne de la casa, queso y salsas especiales.",
-    price: 18500,
-    priceStr: "$18.500",
+    ...burgerDetails("Doble")!,
     img: doubleBurgerImg,
     cat: "hamburguesas",
     badge: "Más Pedida",
@@ -177,9 +277,7 @@ export const PRODUCTS: Product[] = [
   {
     id: 6,
     name: "Triple",
-    desc: "Triple carne de la casa, queso y salsas a elección.",
-    price: 20500,
-    priceStr: "$20.500",
+    ...burgerDetails("Triple")!,
     img: tripleBurgerImg,
     cat: "hamburguesas",
     badge: "",
@@ -187,9 +285,7 @@ export const PRODUCTS: Product[] = [
   {
     id: 7,
     name: "Pollo",
-    desc: "Pechuga de pollo jugosa, queso y salsas.",
-    price: 17500,
-    priceStr: "$17.500",
+    ...burgerDetails("Pollo")!,
     img: chickenBurgerImg,
     cat: "hamburguesas",
     badge: "",
@@ -197,9 +293,7 @@ export const PRODUCTS: Product[] = [
   {
     id: 8,
     name: "Mixta",
-    desc: "Combinación de carne y pollo con queso.",
-    price: 20500,
-    priceStr: "$20.500",
+    ...burgerDetails("Mixta")!,
     img: mixedBurgerImg,
     cat: "hamburguesas",
     badge: "Nueva",
@@ -207,9 +301,7 @@ export const PRODUCTS: Product[] = [
   {
     id: 10,
     name: "Perro Mediano",
-    desc: "Salchicha mediana, papitas fosforito y salsas.",
-    price: 14500,
-    priceStr: "$14.500",
+    ...hotDogDetails("Perro Mediano")!,
     img: mediumHotDogImg,
     cat: "perros",
     badge: "",
@@ -217,9 +309,7 @@ export const PRODUCTS: Product[] = [
   {
     id: 11,
     name: "Gran Perro",
-    desc: "Salchicha grande, papitas y salsas variadas.",
-    price: 15500,
-    priceStr: "$15.500",
+    ...hotDogDetails("Gran Perro")!,
     img: granPerroImg,
     cat: "perros",
     badge: "",
@@ -227,9 +317,7 @@ export const PRODUCTS: Product[] = [
   {
     id: 12,
     name: "Super Perro",
-    desc: "Salchicha especial, tocineta, queso y salsas.",
-    price: 17500,
-    priceStr: "$17.500",
+    ...hotDogDetails("Super Perro")!,
     img: superPerroImg,
     cat: "perros",
     badge: "Favorito",
@@ -237,9 +325,7 @@ export const PRODUCTS: Product[] = [
   {
     id: 13,
     name: "Perra Pequeña",
-    desc: "Tocino/tocineta, queso y salsas.",
-    price: 14500,
-    priceStr: "$14.500",
+    ...PERRA_DETAILS["perra pequena"],
     img: perraPequenaImg,
     cat: "perras",
     badge: "",
@@ -247,9 +333,7 @@ export const PRODUCTS: Product[] = [
   {
     id: 14,
     name: "Gran Perra",
-    desc: "Porción grande de tocineta, queso y salsas.",
-    price: 15500,
-    priceStr: "$15.500",
+    ...PERRA_DETAILS["gran perra"],
     img: granPerraImg,
     cat: "perras",
     badge: "",
@@ -257,9 +341,7 @@ export const PRODUCTS: Product[] = [
   {
     id: 15,
     name: "Super Perra",
-    desc: "Tocineta extra, queso gratinado y salsas de la casa.",
-    price: 17600,
-    priceStr: "$17.600",
+    ...PERRA_DETAILS["super perra"],
     img: superPerraImg,
     cat: "perras",
     badge: "Especial",
@@ -267,9 +349,7 @@ export const PRODUCTS: Product[] = [
   {
     id: 16,
     name: "Salchipapa Sencilla",
-    desc: "Papas a la francesa doradas y salchicha premium.",
-    price: 13000,
-    priceStr: "$13.000",
+    ...SALCHIPAPA_DETAILS["sencilla"],
     img: simpleSalchipapaImg,
     cat: "salchipapas",
     badge: "",
@@ -277,19 +357,15 @@ export const PRODUCTS: Product[] = [
   {
     id: 17,
     name: "Salchipapa Especial",
-    desc: "Papas, salchicha, queso fundido y tocineta crujiente.",
-    price: 16000,
-    priceStr: "$16.000",
+    ...SALCHIPAPA_DETAILS["especial"],
     img: specialSalchipapaImg,
     cat: "salchipapas",
     badge: "",
   },
   {
     id: 18,
-    name: "Salchipapa Mega",
-    desc: "Papas, salchicha, 3 huevos, 1 nugget, queso, carne y tocineta.",
-    price: 20000,
-    priceStr: "$20.000",
+    name: MEGA_TRADITIONAL_NAME,
+    ...SALCHIPAPA_DETAILS["mega tradicional"],
     img: megaTraditionalImg,
     cat: "salchipapas",
     badge: "Mega",
@@ -297,9 +373,7 @@ export const PRODUCTS: Product[] = [
   {
     id: 19,
     name: "Salchipapa Mega Gourmet",
-    desc: "Papas, salchicha, 3 huevos, pollo, cerdo, jamón, maicitos y queso.",
-    price: 23000,
-    priceStr: "$23.000",
+    ...SALCHIPAPA_DETAILS["mega gourmet"],
     img: specialGourmetImg,
     cat: "salchipapas",
     badge: "Gourmet",
@@ -307,19 +381,15 @@ export const PRODUCTS: Product[] = [
   {
     id: 20,
     name: "Salchipapa Mega Gourmet Q+T",
-    desc: "Mega Gourmet con extra de queso y tocineta gratinada.",
-    price: 27000,
-    priceStr: "$27.000",
+    ...SALCHIPAPA_DETAILS["mega gourmet con queso y tocineta"],
     img: "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2e/Salchipapa_Coste%C3%B1a.jpg/500px-Salchipapa_Coste%C3%B1a.jpg",
     cat: "salchipapas",
     badge: "",
   },
   {
     id: 21,
-    name: "Salchipapa Gourmet Personal",
-    desc: "Porción personal gourmet con carnes mixtas y maicitos.",
-    price: 20500,
-    priceStr: "$20.500",
+    name: PERSONAL_GOURMET_NAME,
+    ...SALCHIPAPA_DETAILS["especial gourmet"],
     img: personalGourmetImg,
     cat: "salchipapas",
     badge: "",
@@ -327,9 +397,7 @@ export const PRODUCTS: Product[] = [
   {
     id: 22,
     name: "Salchipapa Super Gourmet",
-    desc: "Papas, salchicha, pollo, jamón, maicitos, queso, tocineta y carne.",
-    price: 33000,
-    priceStr: "$33.000",
+    ...SALCHIPAPA_DETAILS["super gourmet"],
     img: superGourmetImg,
     cat: "salchipapas",
     badge: "Super",
@@ -337,7 +405,7 @@ export const PRODUCTS: Product[] = [
   {
     id: 23,
     name: "Chuzo de Pollo",
-    desc: "Pollo, arepa artesanal, ensalada fresca y papas.",
+    desc: MENU_PRODUCT_DESCRIPTIONS.get("chuzo de pollo")!,
     price: 19000,
     priceStr: "$19.000",
     img: chuzoDePolloImg,
@@ -347,7 +415,7 @@ export const PRODUCTS: Product[] = [
   {
     id: 24,
     name: "Chuzo de Cerdo",
-    desc: "Cerdo a la parrilla, arepa, ensalada y papas.",
+    desc: MENU_PRODUCT_DESCRIPTIONS.get("chuzo de cerdo")!,
     price: 19000,
     priceStr: "$19.000",
     img: chuzoDeCerdoImg,
@@ -357,7 +425,7 @@ export const PRODUCTS: Product[] = [
   {
     id: 25,
     name: "Patacón Mixto",
-    desc: "Res, pollo, cerdo, queso, tocineta o salchicha.",
+    desc: MENU_PRODUCT_DESCRIPTIONS.get("patacon mixto")!,
     price: 18000,
     priceStr: "$18.000",
     img: pataconMixtoImg,
@@ -367,7 +435,7 @@ export const PRODUCTS: Product[] = [
   {
     id: 26,
     name: "Patacón Ranchero",
-    desc: "Estilo ranchero con todos los toppings de la casa.",
+    desc: MENU_PRODUCT_DESCRIPTIONS.get("patacon ranchero")!,
     price: 18000,
     priceStr: "$18.000",
     img: pataconRancheroImg,
@@ -377,7 +445,7 @@ export const PRODUCTS: Product[] = [
   {
     id: 27,
     name: "Arepa Sencilla",
-    desc: "Arepa artesanal con carne y salsas de la casa.",
+    desc: MENU_PRODUCT_DESCRIPTIONS.get("arepa sencilla")!,
     price: 14000,
     priceStr: "$14.000",
     img: arepaSencillaImg,
@@ -387,7 +455,7 @@ export const PRODUCTS: Product[] = [
   {
     id: 28,
     name: "Arepa Especial",
-    desc: "Arepa con carne, queso y adiciones seleccionadas.",
+    desc: MENU_PRODUCT_DESCRIPTIONS.get("arepa especial")!,
     price: 15000,
     priceStr: "$15.000",
     img: arepaEspecialImg,
@@ -396,33 +464,32 @@ export const PRODUCTS: Product[] = [
   },
   {
     id: 29,
-    name: "Arepa Gourmet",
-    desc: "Arepa con carne gourmet, queso especial y tocineta.",
-    price: 18000,
-    priceStr: "$18.000",
-    img: arepaGourmetImg,
+    ...MIXED_STUFFED_AREPA,
+    img: arepaMixtaImg,
     cat: "arepa-rellena",
     badge: "Gourmet",
   },
   {
     id: 30,
     name: "Arepa Desmechada",
-    desc: "Arepa con carne desmechada especial de la casa.",
+    desc: MENU_PRODUCT_DESCRIPTIONS.get("arepa desmechada")!,
     price: 18000,
     priceStr: "$18.000",
     img: arepaDesmechadaImg,
     cat: "arepa-rellena",
     badge: "",
   },
+  GOURMET_AREPA,
+  TUNA_BURGER,
 ]
 
 export const MENU_EXTRAS: Product[] = []
 
 export const allMenuProducts = () => [...PRODUCTS, ...MENU_EXTRAS]
 
-export const isMegaGourmetWithToppings = (product: Product) =>
+export const isMegaGourmetWithToppings = (product: Pick<Product, "name" | "cat">) =>
   product.cat === "salchipapas" &&
-  /^(?:salchipapa )?mega gourmet \(?(?:q\s*\+\s*t|queso y tocineta)\)?$/.test(normalizeName(product.name))
+  /^(?:salchipapa )?mega gourmet \(?(?:q\s*\+\s*t|(?:con )?queso y tocineta)\)?$/.test(normalizeName(product.name))
 
 // icon: the paths of a line icon (drawn with aboutIcon), no emojis
 // Category icons: line drawings on a 24×24 grid (stroke from aboutIcon), one per dish

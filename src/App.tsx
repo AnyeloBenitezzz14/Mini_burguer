@@ -13,7 +13,7 @@ const LandingPage = lazy(() => import("@/features/landing/pages/LandingPage"))
 const LicensesPage = lazy(() => import("@/features/landing/pages/LicensesPage"))
 const GuestMenuPage = lazy(() => import("@/features/menu/pages/GuestMenuPage"))
 import { addCartItem, cleanCart, kitchenNote } from "@/features/checkout/utils/cart"
-import { loadMenu, refreshCartProducts } from "@/features/menu/services/menu.service"
+import { loadMenu, orderProductName, refreshCartProducts } from "@/features/menu/services/menu.service"
 import { loadOrders, orderFromDb, refreshOrders, saveOrders } from "@/features/orders/services/orders.service"
 import { orderDbId } from "@/features/orders/utils/orders"
 const ProfilePage = lazy(() => import("@/features/profile/pages/ProfilePage"))
@@ -372,7 +372,7 @@ function AppRoutes() {
             items: cart
               .filter((item) => item.qty > 0)
               .map((item) => ({
-                producto: item.name,
+                producto: orderProductName(item.name),
                 cantidad: item.qty,
                 salsas: item.sauces || [],
                 // The kitchen reads what to leave out and the comment in the same note
