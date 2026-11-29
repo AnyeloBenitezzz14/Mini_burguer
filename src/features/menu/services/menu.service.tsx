@@ -27,7 +27,7 @@ import granPerraImg from "@/imports/gran-perra.png"
 import perraPequenaImg from "@/imports/perra-pequena.png"
 import superPerraImg from "@/imports/perra.jpg"
 import hitMoraImg from "@/imports/bebidas/hit-mora.jpg"
-import { ADDITIONS, BEVERAGES, BEVERAGE_ORDER, BEVERAGE_SIZES, EXTRA_CATS, MENU_CAT_ID, MENU_EXTRAS, PRODUCTS, SAUCES, SODA_INFO, SODA_RE, allMenuProducts, beverageImage, currentCategory, describeAddition, sizeMl } from "@/features/menu/data/products"
+import { ADDITIONS, BEVERAGES, BEVERAGE_ORDER, BEVERAGE_SIZES, EXTRA_CATS, MENU_CAT_ID, MENU_EXTRAS, PRODUCTS, SAUCES, SODA_INFO, SODA_RE, allMenuProducts, beverageImage, currentCategory, isHitDrink, sizeMl } from "@/features/menu/data/products"
 import { api, imageUrl } from "@/shared/services/api"
 import type { CartItem, CatalogItem } from "@/shared/types"
 import { fmt, normalizeName } from "@/shared/utils/format"
@@ -74,6 +74,8 @@ const retiredArepas = /^(?:arepa )?rellena (?:pollo\s*\/\s*res|q\s*\+\s*tocineta
 
 // shortcut: replaces the menu arrays in place so every screen reading them shows the backend data;
 // move them into state/context when the admin panel edits them live.
+let menuLoaded = false
+
 export async function loadMenu() {
   const items = await api<CatalogItem[]>("/catalogo")
   const activeItems = items
@@ -96,12 +98,10 @@ export async function loadMenu() {
   const soldOut = new Set(sodaStock.filter((g) => g.agotada).map((g) => normalizeName(g.nombre)))
   const stockOf = new Map(sodaStock.map((g) => [normalizeName(g.nombre), g.stock]))
   // The route also brings the additions' stock (they are bought in Compras like the sodas)
-  const additions = inCat("Adiciones").map((p) => describeAddition({
+  const additions = inCat("Adiciones").map((p) => ({
     name: p.nombre,
     price: p.precio,
     stock: stockOf.get(normalizeName(p.nombre)),
-    desc: p.descripcion?.trim() || p.ingredientes?.join(", "),
-    img: imageUrl(p.imagenes[0]),
   }))
   ADDITIONS.splice(0, ADDITIONS.length, ...additions)
   SODA_INFO.clear()
@@ -134,7 +134,7 @@ export async function loadMenu() {
           desc: item.descripcion || "",
           price: item.precio,
           priceStr: fmt(item.precio),
-          img: imageUrl(item.imagenes[0]) || (soda ? beverageImage(soda[1], soda[2]) || "" : /\bhit\b/i.test(item.nombre) ? hitMoraImg : ""),
+          img: imageUrl(item.imagenes[0]) || (soda ? beverageImage(soda[1], soda[2]) || "" : isHitDrink(item.nombre) ? hitMoraImg : ""),
           cat: normalizeName(item.categoria).replace(/\s+/g, "-"),
           badge: item.etiqueta || "",
           // Every drink is bought with its own stock (sodas, Hit, Mr. Tea...): with none left it isn't offered
@@ -166,6 +166,19 @@ export async function loadMenu() {
       }
     }),
   )
+  menuLoaded = true
+}
+
+const currentCartExtra = (name: string) => {
+  const key = normalizeName(name)
+  return ADDITIONS.find((addition) => normalizeName(addition.name) === key) ??
+    MENU_EXTRAS.find((product) => product.cat === "bebidas" && normalizeName(product.name) === key)
+}
+
+export const cartExtraUnavailable = (name: string) => {
+  if (!menuLoaded) return false
+  const extra = currentCartExtra(name)
+  return !extra || extra.stock === 0 || ("soldOut" in extra && !!extra.soldOut)
 }
 
 export const refreshCartProducts = (items: CartItem[]) => {
@@ -184,8 +197,8 @@ export const refreshCartProducts = (items: CartItem[]) => {
       price: product.price,
       img: product.img,
       additions: item.additions?.map((addition) => {
-        const currentAddition = ADDITIONS.find((candidate) => candidate.name === addition.name)
-        return currentAddition ? { ...addition, price: currentAddition.price } : addition
+        const currentAddition = currentCartExtra(addition.name)
+        return currentAddition ? { ...addition, name: currentAddition.name, price: currentAddition.price } : addition
       }),
     }]
   })

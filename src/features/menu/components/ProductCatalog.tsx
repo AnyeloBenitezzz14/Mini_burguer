@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { aboutIcon } from "@/features/landing/utils/aboutIcons"
-import { MENU_CATS, SODA_RE, allMenuProducts, beverageImage, isMegaGourmetWithToppings, sizeMl } from "@/features/menu/data/products"
+import { MENU_CATS, SODA_RE, allMenuProducts, beverageImage, isHitDrink, isMegaGourmetWithToppings, sizeMl } from "@/features/menu/data/products"
 import arepaGourmetImg from "@/imports/arepa rellena.jpg"
 import megaTraditionalImg from "@/imports/megatradicional.jpg"
 import personalGourmetImg from "@/imports/gourmet-personal.png"
@@ -70,7 +70,7 @@ export default function ProductCatalog({
   const sodaCardOpens = new Map<Product, Product>()
   const catalogProducts = allMenuProducts()
     .filter((product) =>
-      !["adiciones", "salsas"].includes(product.cat) && !product.soldOut && !isMegaGourmetWithToppings(product),
+      !["adiciones", "salsas"].includes(product.cat) && (!product.soldOut || (product.cat === "bebidas" && isHitDrink(product.name))) && !isMegaGourmetWithToppings(product),
     )
     .flatMap((product) => {
       const soda = SODA_RE.exec(product.name)
@@ -293,7 +293,7 @@ export default function ProductCatalog({
               aspectRatio: compact ? "3/2" : "4/3",
               background: dark ? "#1E1C18" : "#fff",
             }}
-              onClick={() => openProduct(p)}
+              onClick={p.soldOut ? undefined : () => openProduct(p)}
           >
             {p.img && ([personalGourmetImg, simpleSalchipapaImg, specialSalchipapaImg, pataconMixtoImg].includes(p.img) ||
               normalizeName(p.name) === "gran perra" ? (
@@ -326,7 +326,7 @@ export default function ProductCatalog({
               style={{ background: C.mustard, color: "#fff" }}
             >
               <div className={`truncate font-bold leading-tight ${compact ? "text-xs" : "text-sm"}`}>
-                {p.name}
+                {p.name}{p.soldOut && " · Agotado"}
               </div>
             </div>
             <div

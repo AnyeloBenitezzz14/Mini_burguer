@@ -1,16 +1,16 @@
 import { useState } from "react"
 import { itemTotal } from "@/features/checkout/utils/cart"
-import { PRODUCTS, additionLabel, isSodaName, sodaPhoto } from "@/features/menu/data/products"
+import { PRODUCTS, allMenuProducts, isSodaName, sodaPhoto } from "@/features/menu/data/products"
 import OrderItemPhoto from "@/features/orders/components/OrderItemPhoto"
 import PaymentAccounts from "@/features/checkout/components/PaymentAccounts"
 import VoucherInput from "@/features/orders/components/VoucherInput"
 import ProofImage from "@/features/orders/components/ProofImage"
 import { proofSrc } from "@/features/orders/services/orders.service"
 import { appConfirm } from "@/shared/components/AppDialog"
-import { ORDER_STEPS, clientPaymentLabel, clientStatusLabel } from "@/features/orders/utils/orders"
+import { ORDER_STEPS, clientPaymentLabel, clientStatusLabel, hasMixedTransferProof } from "@/features/orders/utils/orders"
 import { Ico } from "@/shared/components/icons"
 import { C } from "@/shared/styles/theme"
-import type { Order } from "@/shared/types"
+import type { ReturnSelection, Order } from "@/shared/types"
 import { fmt, formatDuration } from "@/shared/utils/format"
 
 export default function OrderDetailModal({
@@ -26,11 +26,16 @@ export default function OrderDetailModal({
   onClose: () => void
   onVoucher: (id: string, voucher: string, valor: number, doubtful?: boolean) => Promise<string>
   onRemoveVoucher: (id: string, index: number) => Promise<string>
-  onReturn: (id: string, motivo: string) => Promise<string>
+  onReturn: (id: string, motivo: string, productos: ReturnSelection[], reemplazo?: string) => Promise<string>
 }) {
   // Return: asked within 24 h of ordering, once it was delivered
   const [returnReason, setReturnReason] = useState<string | null>(null)
   const [returnError, setReturnError] = useState("")
+  const [returnQuantities, setReturnQuantities] = useState<Record<number, number>>({})
+  const [replacement, setReplacement] = useState("")
+  const returnCredit = order.items.reduce((total, item) => total + itemTotal({ ...item, qty: returnQuantities[item.orderLineId ?? 0] ?? 0 }), 0)
+  const replacements = allMenuProducts().filter((item) => !item.soldOut && !["salsas", "adiciones"].includes(item.cat) && item.price > returnCredit)
+  const chosenReplacement = replacements.find((item) => item.name === replacement)
   const returnDeadline = order.createdAt ? new Date(order.createdAt).getTime() + 24 * 60 * 60 * 1000 : 0
   // A new proof: its image, the bank's reference and the amount; sent with «Enviar comprobante»
   const [draft, setDraft] = useState({ image: "", amount: "", doubtful: false })
@@ -111,7 +116,7 @@ export default function OrderDetailModal({
                               {photo ? <img src={photo} alt="" className="h-full w-full object-contain" /> : "+"}
                             </span>
                             <span className="min-w-0 flex-1 truncate">
-                              {soda ? a.name.replace(/^Gaseosa /, "") : additionLabel(a.name)} <span style={{ color: MUTED }}>×{a.qty * i.qty}</span>
+                              {soda ? a.name.replace(/^Gaseosa /, "") : a.name} <span style={{ color: MUTED }}>×{a.qty * i.qty}</span>
                             </span>
                             <span style={{ color: MUTED }}>+{fmt(a.price * a.qty * i.qty)}</span>
                           </div>
@@ -203,7 +208,8 @@ export default function OrderDetailModal({
               const sent = order.proofs?.length ? order.proofs : order.voucher ? [{ image: order.voucher, index: 0 }] : []
               const open = !["Cancelado", "Entregado"].includes(order.status)
               const canRemove = open && !["Abonado", "Pagado"].includes(String(order.paymentStatus))
-              const canAdd = open && order.paymentStatus !== "Pagado" && sent.length < 5
+              const mixedCashRemaining = hasMixedTransferProof(order)
+              const canAdd = open && order.paymentStatus !== "Pagado" && !mixedCashRemaining && sent.length < 5
               const send = async () => {
                 if (!draft.image) return setProofError("Sube la imagen del comprobante.")
                 if (!(Number(draft.amount) >= owed)) return setProofError(`El valor debe cubrir ${fmt(owed)}.`)
@@ -283,7 +289,9 @@ export default function OrderDetailModal({
                     </div>
                   ) : (
                     <p className="text-[11px]" style={{ color: MUTED }}>
-                      {sent.length >= 5 ? "Ya enviaste 5 comprobantes: quita uno para enviar otro." : "Este pedido ya no recibe comprobantes."}
+                      {open && order.paymentStatus !== "Pagado" && mixedCashRemaining
+                        ? "El saldo de este pedido se paga en efectivo al recibir."
+                        : sent.length >= 5 ? "Ya enviaste 5 comprobantes: quita uno para enviar otro." : "Este pedido ya no recibe comprobantes."}
                     </p>
                   )}
                   {proofError && (
@@ -303,6 +311,13 @@ export default function OrderDetailModal({
                   <p className="text-sm">
                     La pediste el {new Date(order.returnRequest.requestedAt).toLocaleString("es-CO", { dateStyle: "medium", timeStyle: "short" })}
                     <span className="mt-1 block text-xs" style={{ color: MUTED }}>«{order.returnRequest.reason}» · Te escribiremos para resolverla.</span>
+                    {order.returnRequest.products?.map((line) => <span key={line.lineId} className="block text-xs">{line.quantity} × {line.name}{line.note ? ` · ${line.note}` : ""}</span>)}
+                    {order.returnRequest.exchange && (
+                      <span className="mt-2 block text-xs">
+                        Cambio por {order.returnRequest.exchange.product} · saldo al recoger {fmt(order.returnRequest.exchange.difference)}.
+                        {" "}{order.returnRequest.exchange.newOrderId ? `Pedido nuevo PED-${String(order.returnRequest.exchange.newOrderId).padStart(4, "0")}.` : "Pendiente de aprobación."}
+                      </span>
+                    )}
                   </p>
                 ) : Date.now() > returnDeadline ? (
                   <p className="text-xs" style={{ color: MUTED }}>
@@ -324,6 +339,55 @@ export default function OrderDetailModal({
                   </>
                 ) : (
                   <div className="flex flex-col gap-2">
+                    <fieldset className="grid gap-1.5">
+                      <legend className="mb-1 text-xs font-semibold" style={{ color: TEXT }}>Productos que quieres devolver</legend>
+                      {order.items.map((item) => {
+                        const id = item.orderLineId
+                        if (!id) return null
+                        return (
+                          <label key={id} className="flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-xs" style={{ border: `1px solid ${BORDER}` }}>
+                            <span>{item.name}{item.note && <span className="block" style={{ color: MUTED }}>{item.note}</span>}</span>
+                            <select
+                              aria-label={`Cantidad a devolver de ${item.name}`}
+                              value={returnQuantities[id] ?? 0}
+                              disabled={busy}
+                              className="w-16 shrink-0 rounded px-1 py-1"
+                              style={{ color: TEXT, background: cardBg }}
+                              onChange={(event) => {
+                                const quantity = Number(event.currentTarget.value)
+                                setReturnQuantities((current) => ({ ...current, [id]: quantity }))
+                                setReturnError("")
+                              }}
+                            >
+                              {Array.from({ length: item.qty + 1 }, (_, n) => (
+                                <option key={n} value={n}>{n === 0 ? "—" : n}</option>
+                              ))}
+                            </select>
+                          </label>
+                        )
+                      })}
+                    </fieldset>
+                    {order.paymentStatus === "Pagado" && returnCredit > 0 && (
+                      <label className="grid gap-1 text-xs font-semibold">
+                        Cambiar por un producto de mayor valor (opcional)
+                        <select
+                          value={replacement}
+                          disabled={busy}
+                          onChange={(event) => { setReplacement(event.target.value); setReturnError("") }}
+                          className="w-full max-w-xs rounded-lg px-2 py-2"
+                          style={{ color: TEXT, background: cardBg, border: `1px solid ${BORDER}` }}
+                        >
+                          <option value="">Solo solicitar devolución</option>
+                          {replacement && !chosenReplacement && <option value={replacement}>Vuelve a elegir el producto</option>}
+                          {replacements.map((item) => <option key={item.id} value={item.name}>{item.name} · {fmt(item.price)}</option>)}
+                        </select>
+                        {chosenReplacement && (
+                          <span style={{ color: MUTED }}>
+                            {fmt(chosenReplacement.price)} − {fmt(returnCredit)} de crédito = <strong>{fmt(chosenReplacement.price - returnCredit)} al recoger</strong> si se aprueba el cambio.
+                          </span>
+                        )}
+                      </label>
+                    )}
                     <label className="flex flex-col gap-1 text-xs font-semibold" style={{ color: MUTED }}>
                       ¿Qué pasó con tu pedido?
                       <textarea
@@ -349,6 +413,8 @@ export default function OrderDetailModal({
                         type="button"
                         onClick={() => {
                           setReturnReason(null)
+                          setReturnQuantities({})
+                          setReplacement("")
                           setReturnError("")
                         }}
                         className="flex-1 cursor-pointer rounded-xl py-2.5 text-sm font-semibold"
@@ -361,8 +427,13 @@ export default function OrderDetailModal({
                         disabled={busy}
                         onClick={async () => {
                           if (returnReason.trim().length < 10) return setReturnError("Cuéntanos qué pasó (mínimo 10 caracteres).")
+                          const products = Object.entries(returnQuantities)
+                            .filter(([, quantity]) => quantity > 0)
+                            .map(([id, quantity]) => ({ id_pedido_detalle: Number(id), cantidad: quantity }))
+                          if (!products.length) return setReturnError("Selecciona al menos un producto para devolver.")
+                          if (replacement && !chosenReplacement) return setReturnError("Elige otro producto de mayor valor para el cambio.")
                           setBusy(true)
-                          const error = await onReturn(order.id, returnReason.trim())
+                          const error = await onReturn(order.id, returnReason.trim(), products, replacement || undefined)
                           setBusy(false)
                           setReturnError(error)
                           if (!error) setReturnReason(null)

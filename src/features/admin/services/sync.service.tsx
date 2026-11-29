@@ -1,7 +1,6 @@
 import { MOD_CFG, RETURNED_LOSS } from "@/features/admin/config/modules"
-import { estadoOf, isActiveStatus, isSupplyProductRow, optionalEmail, parseMainSupplies, parsePurchaseLines, roleLabel, text, withId } from "@/features/admin/utils/rows"
+import { estadoOf, isActiveStatus, isSupplyProductRow, isShopOrderRow, optionalEmail, parseMainSupplies, parseMixedPurchasePack, parsePurchaseLines, roleLabel, text, withId } from "@/features/admin/utils/rows"
 import { SODA_LOW_STOCK, SODA_PRODUCT, currentCategory, isSodaName, isStockedExtra } from "@/features/menu/data/products"
-import { loadOrders } from "@/features/orders/services/orders.service"
 import { api } from "@/shared/services/api"
 import type { DbRecord, PanelSyncSpec, Row, SyncSpec, TechnicalIngredient } from "@/shared/types"
 import { normalizeName } from "@/shared/utils/format"
@@ -103,7 +102,7 @@ export const DB_SYNC: Record<string, SyncSpec> = {
     toRow: (p) => {
       const row = withId(
         [p.nombre, currentCategory(p.nombre_categoria), p.precio, p.descripcion || "", p.estado === "ACTIVO" ? "Activo" : "Inactivo",
-          p.ficha?.nombre || `Ficha ${p.nombre}`, p.ficha?.version || "v1.0", p.ficha?.insumos_principales || "",
+          p.ficha?.nombre || "", p.ficha?.version || "v1.0", p.ficha?.insumos_principales || "",
           p.ficha?.preparacion || "",
           JSON.stringify((p.ficha?.ingredientes || []).map((i: DbRecord) => ({ name: i.insumo, quantity: i.cantidad, unit: i.medida || "" }))),
           "Disponible"],
@@ -125,8 +124,6 @@ export const DB_SYNC: Record<string, SyncSpec> = {
     }),
     localOnly: (row) => isSupplyProductRow(row),
     afterSave: (id, row) => {
-      // A soda has no ficha técnica
-      if (row[1] === SODA_PRODUCT) return Promise.resolve()
       let recipe: TechnicalIngredient[] = []
       try {
         recipe = JSON.parse(String(row[9] || "[]"))
@@ -264,18 +261,18 @@ export const DB_SYNC: Record<string, SyncSpec> = {
       ).concat(c.motivo_anulacion ?? ""),
     toBody: async (row) => {
       const lines = parsePurchaseLines(row[6])
-      // A soda is bought as its product of «Bebidas» (its stock goes there), the rest as insumos
+      const finishedLine = (line: (typeof lines)[number]) => Boolean(parseMixedPurchasePack(line.pack)) || isStockedExtra(line.name)
       const [insumos, productos] = await Promise.all([
         api<DbRecord[]>("/insumos"),
-        lines.some((l) => isStockedExtra(l.name)) ? api<DbRecord[]>("/productos") : Promise.resolve([] as DbRecord[]),
+        lines.some(finishedLine) ? api<DbRecord[]>("/productos") : Promise.resolve([] as DbRecord[]),
       ])
-      const find = (name: string) =>
-        (isStockedExtra(name) ? productos : insumos).find((i) => normalizeName(i.nombre) === normalizeName(name))
+      const find = (line: (typeof lines)[number]) =>
+        (finishedLine(line) ? productos : insumos).find((i) => normalizeName(i.nombre) === normalizeName(line.name))
       const items = lines.map((line) => {
-        const insumo = find(line.name)
+        const insumo = find(line)
         if (!insumo)
           throw new Error(
-            isStockedExtra(line.name)
+            finishedLine(line)
               ? `«${line.name}» no existe en Productos.`
               : `El insumo «${line.name}» no existe en la base de datos.`,
           )
@@ -383,19 +380,20 @@ export const PANEL_SYNC: Record<string, PanelSyncSpec> = {
   produccion: {
     path: "/ordenes-produccion",
     idIndex: 17,
+    canDelete: true,
     keepLocal: (row, dbRows) =>
       !dbRows.some((r) => r[0] === row[0] || (!!row[15] && r[15] === row[15] && String(r[8]) !== "Producto no conforme")) &&
       !MOD_CFG.produccion.seed.some((r) => r[0] === row[0]),
   },
-  "producto-no-conforme": { path: "/productos-no-conformes", idIndex: 9 },
+  "producto-no-conforme": { path: "/productos-no-conformes", idIndex: 9, canDelete: true },
   ventas: { path: "/ventas", idIndex: 13 },
   // 6 = returned products (JSON); older records have none
   devoluciones: { path: "/devoluciones", idIndex: 7 },
   // Orders created by hand in the panel; web store orders are saved through /pedidos
   pedidos: {
     path: "/pedidos-panel",
-    // 12 is the comment; older records have no comment and get it empty
-    idIndex: 13,
-    owns: (row) => !loadOrders().some((order) => order.id === row[0]),
+    // [13] is the phone, [14] the deposit and [15] the cash-at-shop flag.
+    idIndex: 16,
+    owns: (row) => !isShopOrderRow(row),
   },
 }

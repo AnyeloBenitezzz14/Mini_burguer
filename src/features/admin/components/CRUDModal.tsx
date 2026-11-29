@@ -1,8 +1,8 @@
 import { Fragment } from "react"
 import { MOD_CFG, NATURAL_SUPPLIER_KEYS, NATURAL_SUPPLIER_VIEW_KEYS, nextPaymentStatus, PURCHASE_ENTITIES, RETURNED_LOSS, STOCK_ORIGIN } from "@/features/admin/config/modules"
 import { DB_SYNC } from "@/features/admin/services/sync.service"
-import { derivePedidoPayment, isActiveStatus, isSupplyProductRow, isCounterClientRow, isNaturalSupplier, isReturnedLoss, isStaffRole, parseMainSupplies, parsePurchaseLines, saleTypeOf, supplierDocument } from "@/features/admin/utils/rows"
-import { ADDITION_PRODUCT, SAUCES, SODA_PRODUCT, SODA_RE, currentCategory, isSodaName, isStockedExtra, sodaImage } from "@/features/menu/data/products"
+import { derivePedidoPayment, isActiveStatus, isSupplyProductRow, isCounterClientRow, isNaturalSupplier, isReturnedLoss, isStaffRole, parseMainSupplies, parseMixedPurchasePack, parsePurchaseLines, saleTypeOf, supplierDocument } from "@/features/admin/utils/rows"
+import { ADDITION_PRODUCT, SAUCES, SODA_PRODUCT, SODA_RE, currentCategory, isHitDrink, isSodaName, isStockedExtra, sodaImage } from "@/features/menu/data/products"
 import { loadOrders, proofSrc } from "@/features/orders/services/orders.service"
 import { APPROVAL_MIN, ORDER_STEPS, isSplitModality, isTransferPaymentMethod, panelPaymentLabel } from "@/features/orders/utils/orders"
 import FieldError from "@/shared/components/FieldError"
@@ -124,6 +124,8 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
     purchaseItemPrice,
     purchaseItemQty,
     purchaseItemPack,
+    purchaseFlavors,
+    purchaseMixedEdit,
     purchaseItemSelect,
     purchaseLabel,
     purchaseLossMax,
@@ -180,6 +182,8 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
     setPurchaseItemEdit,
     setPurchaseItemPrice,
     setPurchaseItemPack,
+    setPurchaseFlavors,
+    setPurchaseMixedEdit,
     setSupplyPriceDraft,
     saveSupplySalePrice,
     supplyPriceDraft,
@@ -617,12 +621,11 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
   const statusValue =
     cfg.statusIndex !== undefined && row ? String(row[cfg.statusIndex] ?? "") : ""
   const dataFields = cfg.fields.filter((f) => f.type !== "image")
-  const productCategory = normalizeName(currentCategory(String(isView ? row?.[1] ?? "" : formData["1"] ?? "")))
   const isAdditionForm = isProduct && !isView && formData["1"] === ADDITION_PRODUCT
   const isSupplyProductView = isProduct && isView && isSupplyProductRow(row ?? undefined)
   // The insumo behind a producto de insumo shown in Productos (same record, managed in Insumos)
   const supplyRowOfProduct = isSupplyProductView ? (rows.insumos || []).find((r) => String(r[0]) === String(row?.[0])) : undefined
-  const hideProductTechnicalSheet = isProduct && (productCategory === normalizeName(SODA_PRODUCT) || isAdditionForm || isSupplyProductView)
+  const hideProductTechnicalSheet = isSupplyProductView
   const showSupplyTechnicalSheet =
     isSupply &&
     String(isView ? row?.[7] : formData["7"]).toLowerCase() === "sí"
@@ -1628,7 +1631,7 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
                   <div className="rounded-xl px-3 py-2.5" style={{ background: `${C.mustard}10`, border: `1px solid ${C.mustard}35` }}>
                     <div className="text-[11px] font-bold uppercase tracking-wide" style={{ color: C.mustard }}>Producto terminado</div>
                     <p className="mt-0.5 text-xs leading-snug" style={{ color: t.muted }}>
-                      Sin ficha técnica: se compra en Compras y se vende tal cual. Con tamaño es una gaseosa de la tienda y cada venta descuenta 1 und.
+                      Se compra como producto terminado. Registra en la ficha cómo se presenta y se sirve.
                     </p>
                   </div>
                 )}
@@ -1644,9 +1647,7 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
                   )}
               </div>
               {(() => {
-                // Creating or editing a drink: no ficha técnica at all, its fields take this column
-                if (isDrinkForm) return <div className="flex flex-col gap-3">{renderProductFields()}</div>
-                // A resale soda has no ficha técnica: show its stock and margin instead
+                // In view mode, show the resale product’s stock, margin and serving instructions.
                 if (isView && (row?.[1] === SODA_PRODUCT || row?.[1] === ADDITION_PRODUCT)) {
                   // Its purchases set its stock and cost on the product itself
                   const cost = Number(row[13]) || 0
@@ -1655,8 +1656,14 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
                     <section className="flex flex-col gap-3 rounded-2xl px-4 py-4" style={{ border: `1px solid ${t.border}` }}>
                       <div className="text-xs font-bold uppercase tracking-wide" style={{ color: t.text }}>Producto terminado</div>
                       <p className="text-xs" style={{ color: t.muted }}>
-                        Se compra en Compras y se vende tal cual: no lleva ficha técnica. Cada venta descuenta 1 und del stock.
+                        Cada venta descuenta una unidad del stock del producto.
                       </p>
+                      {getPreparationSteps(row[8]).length > 0 && (
+                        <div className="text-xs" style={{ color: t.text }}>
+                          <h4 className="font-bold">Ficha técnica</h4>
+                          <ol className="list-decimal pl-4">{getPreparationSteps(row[8]).map((step, index) => <li key={index}>{step}</li>)}</ol>
+                        </div>
+                      )}
                       <div className="grid grid-cols-3 gap-2">
                         {[
                           ["En stock", isStockedExtra(row[0]) ? `${Number(row[12]) || 0} und · mín. ${Number(row[14]) || 0}` : "No lleva stock"],
@@ -1723,6 +1730,7 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
                 if (hideProductTechnicalSheet) return null
                 const recipe: TechnicalIngredient[] = isView ? getProductRecipe(row ?? undefined) : technicalIngredients
                 const steps = isView ? getPreparationSteps(row?.[8]) : technicalSteps
+                const suppliesText = String(isView ? row?.[7] ?? "" : formData["7"] ?? "").trim()
                 const version = String((isView ? row?.[6] : formData["6"]) || getAutoTechVersion(rows.producto || []))
                 const lines = recipe.map((ingredient) => {
                   const supply = rows.insumos?.find((item) => item[0] === ingredient.name)
@@ -1732,6 +1740,7 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
                 const totalCost = lines.reduce((sum, line) => sum + line.cost, 0)
                 return (
                   <section className="flex flex-col gap-3 rounded-2xl px-4 py-4" style={{ border: `1px solid ${t.border}` }}>
+                    {isDrinkForm && renderProductFields()}
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
                         <span className="h-4 w-1 rounded-full" style={{ background: C.mustard }} />
@@ -1757,7 +1766,8 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
                         </button>
                       )}
                     </div>
-                    {!recipe.length && !steps.length ? (
+                    {!recipe.length && suppliesText && <p className="text-sm" style={{ color: t.text }}>{suppliesText}</p>}
+                    {!recipe.length && !steps.length && !suppliesText ? (
                       isView ? (
                         <p className="rounded-xl px-3 py-4 text-center text-xs" style={{ background: t.cardAlt, color: t.muted }}>
                           Este producto no tiene ficha técnica.
@@ -1944,6 +1954,7 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
                 const controlSt = { background: t.input, border: `1px solid ${t.inputB}`, color: t.text }
                 return (
                   <section className="flex flex-col gap-3 sm:col-span-3 lg:col-span-1 lg:col-start-1 lg:row-span-2 lg:row-start-1">
+                    {isDrinkForm && renderProductFields()}
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
                         <span className="h-4 w-1 rounded-full" style={{ background: C.mustard }} />
@@ -3189,7 +3200,7 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
                   q
                     ? [...new Set([...allowed, ...(rows.insumos || []).filter((i) => isActiveStatus(i[12])).map((i) => String(i[0])), ...sodaOptions])]
                         .filter((name) => normalizeName(name).includes(q))
-                    : allowed
+                    : allowed.length ? allowed : sodaOptions
                 const categories = supplierCategories(supplier)
                 const items = parsePurchaseItems(formData["6"])
                 const total = items.reduce((sum, item) => sum + item.total, 0)
@@ -3200,11 +3211,20 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
                   }))
                 const PACK_KINDS = ["Caja", "Paquete", "Bulto"]
                 const pickedUnit = String(supplyInfo(purchaseItemSelect)?.[2] ?? "und")
+                const canMixFlavors = purchaseItemPack.kind === "Caja" && !!sodaProductRow(purchaseItemSelect)
+                const mixed = canMixFlavors && purchaseFlavors.length > 0
+                const mixedUnits = purchaseFlavors.reduce((sum, flavor) => sum + (Number(flavor.qty) || 0), 0)
+                const blankFlavor = { name: "", qty: "" }
+                const resetMixed = () => {
+                  setPurchaseFlavors([])
+                  setPurchaseMixedEdit(null)
+                }
                 const unitCostOf = (name: string) => Number(supplyInfo(name)?.[3]) || 0
                 // Price of one unit or of one package of `per`, from the insumo's last cost ("" when it has none)
                 const priceFor = (name: string, kind: string, per: string) =>
                   unitCostOf(name) ? String(Math.round(unitCostOf(name) * (kind ? toDecimal(per) || 1 : 1))) : ""
                 const pickSupply = (name: string) => {
+                  resetMixed()
                   setPurchaseItemSelect(name)
                   // Bought in its package (pan x 12): «Paquete, trae 12» and the package's price, ready to change
                   const pack = name ? packOf(supplyInfo(name)) : undefined
@@ -3215,39 +3235,64 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
                 }
                 // Loose ↔ package: the content comes from the insumo, and the price follows unless it was typed by hand
                 const changePack = (next: { kind: string; per: string }) => {
+                  if (next.kind !== "Caja") resetMixed()
                   if (purchaseItemSelect && (!purchaseItemPrice || purchaseItemPrice === priceFor(purchaseItemSelect, purchaseItemPack.kind, purchaseItemPack.per)))
                     setPurchaseItemPrice(priceFor(purchaseItemSelect, next.kind, next.per))
                   setPurchaseItemPack(next)
                 }
                 const addItem = () => {
                   const count = toDecimal(purchaseItemQty)
-                  const packPrice = Number(purchaseItemPrice)
+                  const packPrice = mixed ? Math.round(Number(purchaseItemPrice) * 100) / 100 : Number(purchaseItemPrice)
                   const kind = purchaseItemPack.kind
                   // By the box/pack/sack: what reaches the stock is boxes × what each holds, in the insumo's unit,
                   // and the unit cost is the box price split over its content
-                  const per = kind ? toDecimal(purchaseItemPack.per) : 1
+                  const flavors = purchaseFlavors.map((flavor) => ({ name: flavor.name.trim().replace(/\s+/g, " "), qty: Number(flavor.qty) }))
+                  const per = mixed ? mixedUnits : kind ? toDecimal(purchaseItemPack.per) : 1
+                  if (mixed) {
+                    if (!Number.isSafeInteger(count) || count < 1)
+                      return setPurchaseFormError("Escribe un número entero de cajas mayor que cero.")
+                    if (flavors.some(({ name, qty }) => !name || /[|;,·]/.test(name) || !Number.isSafeInteger(qty) || qty < 1))
+                      return setPurchaseFormError("Escribe el nombre y las unidades enteras por caja de cada sabor. Evita comas y separadores en el nombre.")
+                    if (new Set(flavors.map(({ name }) => normalizeName(name))).size !== flavors.length)
+                      return setPurchaseFormError("Cada sabor debe aparecer una sola vez.")
+                    if (!Number.isSafeInteger(count * per) || count * per > 999999999)
+                      return setPurchaseFormError("La cantidad total excede el límite del inventario.")
+                  }
                   if (!purchaseItemSelect) return setPurchaseFormError("Elige el insumo que vas a agregar.")
                   if (!(count > 0)) return setPurchaseFormError("La cantidad debe ser mayor que 0.")
                   if (kind && !(per > 0)) return setPurchaseFormError(`Escribe cuántos ${pickedUnit} trae cada ${kind.toLowerCase()}.`)
                   if (!(packPrice > 0)) return setPurchaseFormError(kind ? `Escribe el precio de cada ${kind.toLowerCase()}.` : "Escribe el precio unitario.")
                   if (packPrice > MAX_PRICE) return setPurchaseFormError(`El precio puede ser máximo ${fmt(MAX_PRICE)}.`)
+                  if (mixed && Math.round(count * packPrice * 100) / 100 >= 10000000000)
+                    return setPurchaseFormError("El total de las cajas excede el límite de la compra.")
                   const qty = Math.round(count * per * 1000) / 1000
                   if (!Number.isInteger(qty))
                     return setPurchaseFormError(`Lo que entra al inventario va en números enteros de ${pickedUnit}: ${qty.toLocaleString("es-CO")} no lo es.`)
+                  if (mixed && purchaseMixedEdit !== null) {
+                    const remaining = items.reduce((sum, item, index) => sum + (index !== purchaseMixedEdit && item.name === purchaseItemSelect ? Number(item.quantity) : 0), qty)
+                    if (remaining < lostSoFar(purchaseItemSelect))
+                      return setPurchaseFormError("La cantidad comprada no puede ser menor que las unidades registradas como pérdida.")
+                  }
                   const price = Math.round((packPrice / per) * 100) / 100
-                  const pack = kind ? `${count.toLocaleString("es-CO")} ${kind}${count === 1 ? "" : "s"} × ${per.toLocaleString("es-CO")} ${pickedUnit} a ${fmt(packPrice)}` : ""
+                  const pack = mixed
+                    ? `Caja surtida: ${count} × ${per} und a $${packPrice} · ${flavors.map(({ name, qty }) => `${qty} ${name}`).join(", ")}`
+                    : kind ? `${count.toLocaleString("es-CO")} ${kind}${count === 1 ? "" : "s"} × ${per.toLocaleString("es-CO")} ${pickedUnit} a ${fmt(packPrice)}` : ""
                   const existing = items.find(
                     (i) => i.name === purchaseItemSelect && Number(i.unitPrice) === price && !i.pack && !pack,
                   )
+                  const line = { name: purchaseItemSelect, quantity: String(qty), unitPrice: String(price), pack }
                   setItems(
-                    existing
+                    mixed && purchaseMixedEdit !== null
+                      ? items.map((item, index) => index === purchaseMixedEdit ? line : item)
+                      : existing
                       ? items.map((i) => (i === existing ? { ...i, quantity: String(Number(i.quantity) + qty) } : i))
-                      : [...items, { name: purchaseItemSelect, quantity: String(qty), unitPrice: String(price), pack }],
+                      : [...items, line],
                   )
                   setPurchaseItemSelect("")
                   setPurchaseItemQty("1")
                   setPurchaseItemPrice("")
                   setPurchaseItemPack({ kind: "", per: "" })
+                  resetMixed()
                   // Ready for the next one without the mouse
                   window.setTimeout(() => document.getElementById("purchase-supply-search")?.focus(), 0)
                   // A soda bought at or above its sale price would sell at a loss: say so (it still gets added)
@@ -3314,9 +3359,9 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
                         Insumos comprados
                       </h4>
                     </div>
-                    {!allowed.length ? (
+                    {!allowed.length && !sodaOptions.length ? (
                       <p className="mt-1 text-xs" style={{ color: C.red }}>
-                        No hay insumos activos para comprar. Créalos primero en Insumos.
+                        No hay insumos ni productos terminados disponibles para comprar.
                       </p>
                     ) : (
                       <>
@@ -3453,9 +3498,85 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
                             className="cursor-pointer rounded-xl px-4 py-2.5 text-xs font-bold hover:opacity-90"
                             style={{ background: "var(--brand-gold-gradient)", color: "var(--brand-gold-ink)" }}
                           >
-                            Agregar
+                            {purchaseMixedEdit !== null ? "Actualizar caja" : "Agregar"}
                           </button>
-                          {purchaseItemPack.kind && (
+                          {canMixFlavors && (
+                            <div className="grid gap-2 rounded-xl p-3 sm:col-span-5" style={{ background: t.cardAlt, color: t.text }}>
+                              <label className="flex items-center gap-2 text-xs font-semibold">
+                                <input
+                                  type="checkbox"
+                                  checked={mixed}
+                                  onChange={(event) => {
+                                    if (!event.target.checked && purchaseMixedEdit !== null) {
+                                      pickSupply("")
+                                      return
+                                    }
+                                    setPurchaseFlavors(event.target.checked ? [{ ...blankFlavor }, { ...blankFlavor }] : [])
+                                    if (event.target.checked && purchaseItemPrice === priceFor(purchaseItemSelect, "Caja", purchaseItemPack.per))
+                                      setPurchaseItemPrice("")
+                                    setPurchaseFormError("")
+                                  }}
+                                />
+                                Caja con varios sabores
+                              </label>
+                              {mixed && (
+                                <>
+                                  <label className="flex items-center gap-2 text-xs">
+                                    Sabores por caja
+                                    <select
+                                      value={purchaseFlavors.length}
+                                      onChange={(event) => setPurchaseFlavors(Array.from(
+                                        { length: Number(event.target.value) },
+                                        (_, index) => purchaseFlavors[index] ?? { ...blankFlavor },
+                                      ))}
+                                      className="w-16 rounded-lg px-2 py-1"
+                                      style={controlSt}
+                                    >
+                                      {Array.from({ length: 11 }, (_, index) => index + 2).map((count) => (
+                                        <option key={count} value={count}>{count}</option>
+                                      ))}
+                                    </select>
+                                  </label>
+                                  {isHitDrink(purchaseItemSelect) && (
+                                    <datalist id="purchase-hit-flavors">
+                                      {["Mora", "Mango", "Frutas Tropicales", "Naranja Piña"].map((name) => <option key={name} value={name} />)}
+                                    </datalist>
+                                  )}
+                                  {purchaseFlavors.map((flavor, index) => (
+                                    <div key={index} className="grid w-full max-w-xs grid-cols-[minmax(0,1fr)_6.5rem] gap-2">
+                                      <input
+                                        aria-label={`Nombre del sabor ${index + 1}`}
+                                        placeholder={`Sabor ${index + 1}`}
+                                        list={isHitDrink(purchaseItemSelect) ? "purchase-hit-flavors" : undefined}
+                                        maxLength={40}
+                                        value={flavor.name}
+                                        onChange={(event) => setPurchaseFlavors((current) => current.map((row, i) => i === index ? { ...row, name: event.target.value } : row))}
+                                        onKeyDown={addOnEnter}
+                                        className="min-w-0 rounded-lg px-2 py-1.5 text-sm"
+                                        style={controlSt}
+                                      />
+                                      <input
+                                        aria-label={`Unidades por caja del sabor ${index + 1}`}
+                                        placeholder="Und. por caja"
+                                        type="number"
+                                        min="1"
+                                        step="1"
+                                        value={flavor.qty}
+                                        onChange={(event) => setPurchaseFlavors((current) => current.map((row, i) => i === index ? { ...row, qty: event.target.value } : row))}
+                                        onKeyDown={addOnEnter}
+                                        className="min-w-0 rounded-lg px-2 py-1.5 text-sm"
+                                        style={controlSt}
+                                      />
+                                    </div>
+                                  ))}
+                                  <span className="text-xs" style={{ color: t.muted }}>
+                                    {mixedUnits} unidades por caja · {mixedUnits * (toDecimal(purchaseItemQty) || 0)} unidades en total
+                                  </span>
+                                </>
+                              )}
+                            </div>
+                          )}
+                          {!!purchaseItemPack.kind && !mixed && (
                             <label className="flex flex-wrap items-center gap-2 text-xs sm:col-span-5" style={{ color: t.text }}>
                               Cada {purchaseItemPack.kind.toLowerCase()} trae
                               <input
@@ -3570,12 +3691,24 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
                             ) : (
                               <>
                                 <span className="font-semibold" style={{ color: C.mustard }}>{fmt(item.total)}</span>
-                                {modal.mode === "add" && <button
+                                {(modal.mode === "add" || parseMixedPurchasePack(item.pack)) && <button
                                   type="button"
-                                  title="Editar cantidad y precio"
+                                  title="Editar detalle de compra"
                                   aria-label={`Editar ${item.name}`}
                                   onClick={() => {
-                                    setPurchaseItemEdit({ index, qty: String(item.quantity), price: String(item.unitPrice ?? "") })
+                                    const mixedPack = parseMixedPurchasePack(item.pack)
+                                    if (mixedPack) {
+                                      setPurchaseItemEdit(null)
+                                      setPurchaseItemSelect(item.name)
+                                      setPurchaseSupplySearch(null)
+                                      setPurchaseItemQty(mixedPack.count)
+                                      setPurchaseItemPrice(mixedPack.price)
+                                      setPurchaseItemPack({ kind: "Caja", per: "" })
+                                      setPurchaseFlavors(mixedPack.flavors)
+                                      setPurchaseMixedEdit(index)
+                                    } else {
+                                      setPurchaseItemEdit({ index, qty: String(item.quantity), price: String(item.unitPrice ?? "") })
+                                    }
                                     setPurchaseFormError("")
                                   }}
                                   className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg hover:opacity-80"
@@ -3612,6 +3745,8 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
                                     `No puedes quitar «${item.name}»: ya hay ${lost.toLocaleString("es-CO")} ${String(supplyInfo(item.name)?.[2] ?? "und")} registrados como pérdida de esta compra.`,
                                   )
                                 setItems(items.filter((_, i) => i !== index))
+                                if (purchaseMixedEdit === index) pickSupply("")
+                                else if (purchaseMixedEdit !== null && index < purchaseMixedEdit) setPurchaseMixedEdit(purchaseMixedEdit - 1)
                                 setPurchaseItemEdit(null)
                               }}
                               className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg"
@@ -6218,7 +6353,12 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
                             El cliente pidió la devolución · {new Date(request.requestedAt).toLocaleString("es-CO", { dateStyle: "medium", timeStyle: "short" })}
                           </div>
                           <div className="mt-0.5" style={{ color: t.text }}>«{request.reason}»</div>
-                          <div className="mt-1 text-xs" style={{ color: t.muted }}>Regístrala en Ventas › Devoluciones con la venta de este pedido.</div>
+                          {request.products?.map((line) => <div key={line.lineId} className="text-xs" style={{ color: t.text }}>{line.quantity} × {line.name}{line.note ? ` · ${line.note}` : ""}</div>)}
+                          <div className="mt-1 text-xs" style={{ color: t.muted }}>
+                            {request.exchange
+                              ? `Cambio por ${request.exchange.product}. Diferencia: ${fmt(request.exchange.difference)}. ${request.exchange.newOrderId ? "Cambio aprobado." : "Apruébalo en Ventas › Devoluciones."}`
+                              : "Regístrala en Ventas › Devoluciones con la venta de este pedido."}
+                          </div>
                         </div>
                       ) : null
                     })()}
@@ -6604,7 +6744,7 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
                                 {check(null, `El cliente dice que transfirió ${fmt(last.amount ?? 0)}: confírmalo en la app del banco`)}
                               </ul>
                             ) : (
-                              <p style={{ color: t.muted }}>Comprobante enviado antes del validador: sin referencia ni valor. Revísalo en la app del banco.</p>
+                              <p style={{ color: t.muted }}>Confirma el monto recibido en la app del banco.</p>
                             )}
                             {(() => {
                               // What the bank shows was received, and from it what the client still owes
@@ -6906,7 +7046,7 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
               {Ico.undo} Registrar devolución
             </button>
           )}
-          {isView && (isPurchaseModule || isProduct) && !isSupplyProductView && !isSales && !isReturns && modal.idx !== null && !anulled[modal.section]?.has(modal.idx) && statusValue !== "Anulado" && modal.section !== "roles" && canDo(modal.section, "EDITAR") && !(modal.section === "perdidas" && isReturnedLoss(row ?? undefined)) && (
+          {isView && !isProduction && (isPurchaseModule || isProduct) && !isSupplyProductView && !isSales && !isReturns && modal.idx !== null && !anulled[modal.section]?.has(modal.idx) && statusValue !== "Anulado" && modal.section !== "roles" && canDo(modal.section, "EDITAR") && !(modal.section === "perdidas" && isReturnedLoss(row ?? undefined)) && (
             <button
               onClick={() => openEdit(modal.section, modal.idx!)}
               className="flex-1 py-2.5 rounded-xl text-sm font-bold cursor-pointer hover:opacity-90"
@@ -7681,7 +7821,7 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
                   setFormData((current) => ({
                     ...current,
                     "5": `Ficha técnica - ${current["0"] || "Producto"}`,
-                    "7": technicalIngredients.map((ingredient) => ingredient.name).join(", "),
+                    "7": technicalIngredients.map((ingredient) => ingredient.name).join(", ") || current["7"] || "",
                     "8": JSON.stringify(steps),
                     "9": recipe,
                   }))

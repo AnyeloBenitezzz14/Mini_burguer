@@ -8,10 +8,11 @@ import PasswordChecklist from "@/features/auth/components/PasswordChecklist"
 import useLiveErrors from "@/features/auth/utils/useLiveErrors"
 import { validateLogin, validateRegister } from "@/features/auth/utils/validation"
 import CartAddedNotice, { useCartNotice } from "@/features/checkout/components/CartAddedNotice"
+import { cartExtraUnavailable } from "@/features/menu/services/menu.service"
 import CartSummary from "@/features/checkout/components/CartSummary"
 import NeighborhoodSearch from "@/features/checkout/components/NeighborhoodSearch"
 import { DELIVERY_ESTIMATE_ENDPOINT } from "@/features/checkout/services/delivery.service"
-import { addCartItem, cartTotal, itemTotal } from "@/features/checkout/utils/cart"
+import { CHECKOUT_DRAFT_KEY, burgerOverSauceLimit, addCartItem, cartTotal, itemTotal } from "@/features/checkout/utils/cart"
 import AddToCartModal from "@/features/menu/components/AddToCartModal"
 import ProductCatalog from "@/features/menu/components/ProductCatalog"
 import VoucherInput from "@/features/orders/components/VoucherInput"
@@ -34,7 +35,7 @@ import { DOC_TYPES, digitsOnly, normalizeAccountDocumentInput, validatePhoneNumb
 
 // ── Checkout Page (split: cart+form | auth) ────────────────────────────────────
 // What was typed in the checkout, kept in this tab so a reload doesn't lose it (cleared once the order is placed)
-const DRAFT_KEY = "checkout-draft"
+const DRAFT_KEY = CHECKOUT_DRAFT_KEY
 type CheckoutDraft = {
   step?: 1 | 2 | 3
   delivForm?: { nombre: string; telefono: string; direccion: string; notas: string; pago: string }
@@ -42,7 +43,6 @@ type CheckoutDraft = {
   addressParts?: CheckoutAddressParts
   deliverToOtherPerson?: boolean
   voucher?: string
-  voucherAmount?: string
   voucherDoubtful?: boolean
   mixed?: boolean
   mixedTransfer?: string
@@ -155,6 +155,8 @@ export default function CheckoutPage({
   })
   const [deliveryMethod, setDeliveryMethod] = useState<DeliveryInfo["tipoEntrega"]>(draft.deliveryMethod ?? "domicilio")
   const isDelivery = deliveryMethod === "domicilio"
+  const overSauceLimit = isDelivery ? burgerOverSauceLimit(cart) : undefined
+  const sauceLimitMessage = overSauceLimit ? `En domicilio, «${overSauceLimit.name}» admite hasta 4 salsas. Edita su selección en el carrito.` : ""
   const deliveryMethodLabel =
     deliveryMethod === "recoger"
         ? "Recoger pedido"
@@ -447,7 +449,6 @@ export default function CheckoutPage({
   }, [user])
   const [voucher, setVoucher] = useState(draft.voucher ?? "")
   // What the validator checks: the amount sent
-  const [voucherAmount, setVoucherAmount] = useState(draft.voucherAmount ?? "")
   // The receipt check found no transfer data and the client kept the image: the panel is told
   const [voucherDoubtful, setVoucherDoubtful] = useState(!!draft.voucherDoubtful)
   // Mixed payment: a part by transfer now and the rest in cash on delivery
@@ -462,13 +463,13 @@ export default function CheckoutPage({
       if (ordered) sessionStorage.removeItem(DRAFT_KEY)
       else
         sessionStorage.setItem(DRAFT_KEY, JSON.stringify({
-          step: checkoutStep, delivForm, deliveryMethod, addressParts, deliverToOtherPerson, voucher, voucherAmount, voucherDoubtful, mixed, mixedTransfer,
+          step: checkoutStep, delivForm, deliveryMethod, addressParts, deliverToOtherPerson, voucher, voucherDoubtful, mixed, mixedTransfer,
           editingAddress, saveAddress, addressLabel, customAddressLabel,
         } satisfies CheckoutDraft))
     } catch {
       // Storage full or blocked: the checkout still works, it just won't survive a reload
     }
-  }, [ordered, checkoutStep, delivForm, deliveryMethod, addressParts, deliverToOtherPerson, voucher, voucherAmount, voucherDoubtful, mixed, mixedTransfer, editingAddress, saveAddress, addressLabel, customAddressLabel])
+  }, [ordered, checkoutStep, delivForm, deliveryMethod, addressParts, deliverToOtherPerson, voucher, voucherDoubtful, mixed, mixedTransfer, editingAddress, saveAddress, addressLabel, customAddressLabel])
   // Guests see only their cart until they press "Hacer pedido"
   const [showAuth, setShowAuth] = useState(false)
   const [pickerOpen, setPickerOpen] = useState(false)
@@ -482,6 +483,10 @@ export default function CheckoutPage({
   // Everything still missing to place the order, each with why (shown together in one alert)
   const missingForOrder = () => {
     const r: string[] = []
+    if (sauceLimitMessage) r.push(sauceLimitMessage)
+    const unavailable = cart.find((item) => item.qty > 0 && item.additions?.some((extra) => cartExtraUnavailable(extra.name)))
+    const extra = unavailable?.additions?.find((addition) => cartExtraUnavailable(addition.name))
+    if (unavailable && extra) r.push(`«${unavailable.name}» tiene una adición no disponible: «${extra.name}». Vuelve al carrito y toca «Quitar».`)
     if (!delivForm.nombre.trim()) r.push("Escribe el nombre de quien recibe el pedido.")
     const phoneError = validatePhoneNumber(delivForm.telefono)
     if (phoneError) r.push(`Teléfono: ${phoneError}`)
@@ -502,8 +507,6 @@ export default function CheckoutPage({
     }
     if (needsVoucher) {
       if (!voucher) r.push(`Sube la captura del comprobante de tu pago por ${delivForm.pago}: sin él no podemos confirmar el pago.`)
-      if (!(Number(voucherAmount) > 0)) r.push("Escribe el valor que transferiste.")
-      else if (deliveryCostConfigured && Number(voucherAmount) < toPay) r.push(`El valor transferido no alcanza: debes transferir ${fmt(toPay)}.`)
     }
     return r
   }
@@ -533,7 +536,6 @@ export default function CheckoutPage({
             : undefined,
           costoDomicilio: isDelivery ? displayedDeliveryCost : 0,
           voucher: needsVoucher ? voucher : undefined,
-          voucherAmount: needsVoucher ? Number(voucherAmount) || undefined : undefined,
           voucherDoubtful: needsVoucher ? voucherDoubtful : undefined,
           mixedTransfer: isMixed ? mixedTransferAmount : undefined,
         },
@@ -597,7 +599,7 @@ export default function CheckoutPage({
   const mixedTransferAmount = Number(mixedTransfer) || 0
   const mixedCash = Math.max(0, orderTotal - mixedTransferAmount)
   const toPay = isMixed && mixedTransferAmount > 0 ? mixedTransferAmount : deposit ? depositAmount : orderTotal
-  const voucherComplete = !!voucher && Number(voucherAmount) >= toPay
+  const voucherComplete = !!voucher
   const payReady = (!needsVoucher || voucherComplete) && !(deposit && !needsVoucher)
   const neighborhoodOutOfRange =
     isDelivery &&
@@ -990,7 +992,8 @@ export default function CheckoutPage({
                 <p className="text-sm mb-5" style={{ color: MUTED }}>
                   Revisa tus productos antes de hacer el pedido.
                 </p>
-                <CartSummary cart={cart} setCart={setCart} dark={false} showTotals={false} />
+                {sauceLimitMessage && <p role="alert" className="mb-2 text-sm font-semibold" style={{ color: C.red }}>{sauceLimitMessage}</p>}
+                <CartSummary cart={cart} setCart={setCart} dark={false} showTotals={false} deliveryMethod={deliveryMethod} />
               </section>
             )}
 
@@ -1767,7 +1770,6 @@ export default function CheckoutPage({
                             setMixed(e.target.checked)
                             // A first split: half (or the deposit), the rest in cash
                             if (e.target.checked && !mixedTransfer && deliveryCostConfigured) setMixedTransfer(String(deposit ? depositAmount : Math.ceil(orderTotal / 2)))
-                            setVoucherAmount("")
                           }}
                           className="mt-0.5 size-4 cursor-pointer accent-[#8F6C12]"
                         />
@@ -1788,7 +1790,6 @@ export default function CheckoutPage({
                                 value={mixedTransferAmount ? mixedTransferAmount.toLocaleString("es-CO") : ""}
                                 onChange={(e) => {
                                   setMixedTransfer(e.target.value.replace(/\D/g, ""))
-                                  setVoucherAmount("")
                                 }}
                                 placeholder={String(Math.ceil(orderTotal / 2))}
                                 aria-label="Valor por transferencia"
@@ -1824,7 +1825,7 @@ export default function CheckoutPage({
                         <ol className="list-decimal space-y-1 pl-4 text-xs" style={{ color: MUTED }}>
                           <li>Escanea el QR o transfiere a la cuenta o a una de las llaves.</li>
                           <li>{isMixed ? `Transfiere ${mixedTransferAmount ? fmt(mixedTransferAmount) : "la parte que elegiste"}; los ${fmt(mixedCash)} restantes los pagas en efectivo al recibir.` : deposit ? `Paga el abono exacto (${fmt(depositAmount)}); el saldo (${fmt(orderTotal - depositAmount)}) al recibir.` : "Paga el total exacto."}</li>
-                          <li>Sube la captura del comprobante y escribe el valor que transferiste.</li>
+                          <li>Sube la captura del comprobante de la transferencia.</li>
                         </ol>
                       </div>
                       <PaymentAccounts amount={deliveryCostConfigured ? `${fmt(toPay)}${isMixed ? " (por transferencia)" : deposit ? " (abono 50%)" : ""}` : "Por confirmar"} />
@@ -1833,13 +1834,11 @@ export default function CheckoutPage({
                         onChange={(v, doubtful) => {
                           setVoucher(v)
                           setVoucherDoubtful(!!doubtful)
-                          if (!voucherAmount && deliveryCostConfigured) setVoucherAmount(String(toPay))
                         }}
                         onRemove={() => {
                           setVoucher("")
                           setVoucherDoubtful(false)
                         }}
-                        reference={{ amount: voucherAmount, expected: deliveryCostConfigured ? toPay : undefined, onAmount: setVoucherAmount }}
                       />
                     </div>
                   )}
@@ -2327,6 +2326,8 @@ export default function CheckoutPage({
       {addProduct && (
         <AddToCartModal
           product={addProduct}
+          deliveryMethod={deliveryMethod}
+          cart={cart}
           onClose={() => setAddProduct(null)}
           onAdd={(product, qty, sauces, additions, note) => {
             setCart((items) =>

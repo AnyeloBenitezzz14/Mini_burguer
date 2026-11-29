@@ -1,15 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from "react"
+import { DELIVERY_BURGER_SAUCE_LIMIT, savedDeliveryMethod } from "@/features/checkout/utils/cart"
 import BeverageArt from "@/features/menu/components/BeverageArt"
-import { ADDITIONS, BEVERAGES, BEVERAGE_SIZES, MENU_EXTRAS, SAUCES, SODA_INFO, SODA_RE, allMenuProducts, beverageLabel, isMegaGourmetWithToppings, sizeMl, sodaInfo, sodaPrice } from "@/features/menu/data/products"
+import { ADDITIONS, BEVERAGES, BEVERAGE_SIZES, MENU_EXTRAS, SAUCES, SODA_INFO, SODA_RE, allMenuProducts, beverageLabel, hitFlavorNotePattern, isHitDrink, isMegaGourmetWithToppings, sizeMl, sodaInfo, sodaPrice } from "@/features/menu/data/products"
 import hitTropicalPhoto from "@/imports/bebidas/hit-frutas-tropicales.jpg"
 import hitMangoPhoto from "@/imports/bebidas/hit-mango.jpg"
 import hitMoraPhoto from "@/imports/bebidas/hit-mora.jpg"
 import hitOrangePineapplePhoto from "@/imports/bebidas/hit-naranja-pina.jpg"
+import { appAlert } from "@/shared/components/AppDialog"
 import QtyStepper from "@/shared/components/QtyStepper"
 import ZoomableImage from "@/shared/components/ZoomableImage"
 import { Ico } from "@/shared/components/icons"
 import { C } from "@/shared/styles/theme"
-import type { Product } from "@/shared/types"
+import type { CartItem, DeliveryInfo, Product } from "@/shared/types"
 import { fmt, normalizeName } from "@/shared/utils/format"
 
 const HIT_PHOTOS = {
@@ -23,6 +25,8 @@ const MEGA_GOURMET = /^(?:salchipapa )?mega gourmet$/
 
 export default function AddToCartModal({
   product: selectedProduct,
+  cart,
+  deliveryMethod = savedDeliveryMethod(),
   onClose,
   onAdd,
   onCheckout,
@@ -30,6 +34,8 @@ export default function AddToCartModal({
   initial,
 }: {
   product: Product
+  cart: CartItem[]
+  deliveryMethod?: DeliveryInfo["tipoEntrega"]
   onClose: () => void
   onAdd: (
     p: Product,
@@ -81,22 +87,40 @@ export default function AddToCartModal({
   // [, sabor, tamaño] when the product is a soda («Gaseosa Coca-Cola (1.5 L)»)
   const sodaParts = SODA_RE.exec(product.name)
   // A litre of Hit comes in several flavours: the client picks one (it goes in the line's note)
-  const isHit = /^(?:jugo\s+)?hit\b/i.test(product.name.trim())
-  const [hitFlavor, setHitFlavor] = useState(() => {
-    const savedFlavor = /Sabor: (.+)/.exec(initial?.note ?? "")?.[1]?.trim()
-    return HIT_FLAVORS.find((flavor) => flavor === savedFlavor) ?? HIT_FLAVORS[0]
+  const isHit = isHitDrink(product.name)
+  const [hitFlavor, setHitFlavor] = useState<keyof typeof HIT_PHOTOS | "">(() => {
+    const savedFlavor = hitFlavorNotePattern.exec(initial?.note ?? "")?.[1]?.trim()
+    return HIT_FLAVORS.find((flavor) => flavor === savedFlavor) ?? ""
   })
-  const productPhoto = isHit ? HIT_PHOTOS[hitFlavor] : product.img
+  const renderHitFlavor = () => (
+    <select
+      aria-label="Sabor del Hit"
+      value={hitFlavor}
+      onChange={(event) => setHitFlavor(HIT_FLAVORS.find((flavor) => flavor === event.target.value) ?? "")}
+      className="mt-1 w-full max-w-44 rounded-lg px-2 py-1.5 text-xs font-semibold"
+      style={{ color: TEXT, background: CARD, border: `1px solid ${BORDER}` }}
+    >
+      <option value="" disabled>Selecciona el sabor</option>
+      {HIT_FLAVORS.map((flavor) => <option key={flavor}>{flavor}</option>)}
+    </select>
+  )
+  const productPhoto = isHit && hitFlavor ? HIT_PHOTOS[hitFlavor] : product.img
   // Cream card under the photo (the photo's curve blends into it)
   const CARD = dark ? "#1E1C18" : "#FBF6E9"
   const TEXT = dark ? "#F4EEDC" : "#1A1714"
   const MUTED = dark ? "rgba(244,238,220,0.5)" : "rgba(30,30,30,0.5)"
   const BORDER = dark ? "rgba(244,238,220,0.08)" : "rgba(30,30,30,0.08)"
-  const toggleSauce = (s: string) =>
-    setSelSauces((p) => {
-      if (p.includes(s)) return p.filter((x) => x !== s)
-      return [...p, s]
-    })
+  const limitedSauces = product.cat === "hamburguesas" && deliveryMethod === "domicilio"
+  const showSauceLimit = () => void appAlert("Elige hasta cuatro salsas por hamburguesa en pedidos a domicilio.", "Salsas de la hamburguesa")
+  const toggleSauce = (sauce: string) => {
+    if (selSauces.includes(sauce)) {
+      setSelSauces((selected) => selected.filter((item) => item !== sauce))
+    } else if (limitedSauces && selSauces.length >= DELIVERY_BURGER_SAUCE_LIMIT) {
+      showSauceLimit()
+    } else {
+      setSelSauces((selected) => [...selected, sauce])
+    }
+  }
   const changeAdd = (name: string, d: number) =>
     setAddQtys((p) => ({ ...p, [name]: Math.min(99, Math.max(0, (p[name] || 0) + d)) }))
   const setAdd = (name: string, n: number) => setAddQtys((p) => ({ ...p, [name]: n }))
@@ -106,12 +130,32 @@ export default function AddToCartModal({
     ? ADDITIONS.filter((addition) => !["queso", "tocineta"].includes(normalizeName(addition.name)))
     : ADDITIONS
   // Each unit of the line carries these additions: never more in total than what was bought
-  const addMax = (a: { stock?: number }) => (a.stock != null ? Math.floor(a.stock / Math.max(1, qty)) : 99)
+  const addMax = (addition: { name: string; stock?: number; soldOut?: boolean }, lineQty = qty) => {
+    if (addition.soldOut) return 0
+    if (addition.stock == null) return 99
+    const reserved = cart.reduce((total, item) =>
+      total + item.qty * ((item.name === addition.name ? 1 : 0) +
+        (item.additions?.filter((extra) => extra.name === addition.name).reduce((sum, extra) => sum + extra.qty, 0) ?? 0)), 0)
+    return Math.max(0, Math.floor((addition.stock - reserved) / Math.max(1, lineQty)))
+  }
+  const showAdditionLimit = (addition: (typeof ADDITIONS)[number]) => {
+    if (addition.stock == null) return
+    void appAlert(`Solo hay ${addition.stock} ${addition.stock === 1 ? "unidad" : "unidades"} de esta adición (${addition.name}).`, "Stock de la adición")
+  }
+  const changeQuantity = (next: number) => {
+    const exceeded = availableAdditions.find((a) => a.stock != null && (addQtys[a.name] || 0) > addMax(a, next))
+    if (exceeded) {
+      setQtyDraft(null)
+      showAdditionLimit(exceeded)
+      return
+    }
+    setQty(next)
+  }
   const addTotal = availableAdditions.reduce(
     (s, a) => s + (addQtys[a.name] || 0) * a.price,
     0,
   )
-  const otherDrinks = MENU_EXTRAS.filter((item) => item.cat === "bebidas" && !SODA_RE.test(item.name) && !item.soldOut)
+  const otherDrinks = MENU_EXTRAS.filter((item) => item.cat === "bebidas" && !SODA_RE.test(item.name) && (!item.soldOut || isHitDrink(item.name)))
   const selectedOtherDrinks = otherDrinks.map((drink) => ({
     name: drink.name,
     qty: Math.min(addQtys[drink.name] || 0, addMax(drink)),
@@ -156,8 +200,24 @@ export default function AddToCartModal({
   // «Agregar» turns into «✓ Agregado» while the photo flies to the cart, then the window closes
   const [added, setAdded] = useState(false)
   const photoRef = useRef<HTMLDivElement>(null)
+  const validateSelection = () => {
+    if (limitedSauces && selSauces.length > DELIVERY_BURGER_SAUCE_LIMIT) {
+      showSauceLimit()
+      return false
+    }
+    const exceeded = availableAdditions.find((a) => (addQtys[a.name] || 0) > addMax(a))
+    if (exceeded) {
+      showAdditionLimit(exceeded)
+      return false
+    }
+    if ((isHit || selectedOtherDrinks.some((drink) => isHitDrink(drink.name))) && !hitFlavor) {
+      void appAlert("Elige el sabor del Hit antes de continuar.", "Sabor del Hit")
+      return false
+    }
+    return !orderProduct.soldOut
+  }
   const addWithFeedback = () => {
-    if (orderProduct.soldOut || added) return
+    if (added || !validateSelection()) return
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches
     const cartButton = Array.from(document.querySelectorAll<HTMLElement>("[data-cart-target]")).find(
       (el) => el.getBoundingClientRect().width > 0,
@@ -185,7 +245,10 @@ export default function AddToCartModal({
         price: sodaPrice(flavor, size),
       })).filter((b) => b.qty > 0),
     )
-    onAdd(orderProduct, qty, selSauces, [...adds, ...beverages, ...selectedOtherDrinks], isHit ? `Sabor: ${hitFlavor}` : undefined)
+    const hit = selectedOtherDrinks.find((drink) => isHitDrink(drink.name))
+    const flavor = isHit ? `Sabor: ${hitFlavor}` : hit ? `${hit.name} · Sabor: ${hitFlavor}` : ""
+    const note = [flavor, (initial?.note ?? "").replace(hitFlavorNotePattern, "").trim()].filter(Boolean).join("\n")
+    onAdd(orderProduct, qty, selSauces, [...adds, ...beverages, ...selectedOtherDrinks], note)
     close()
   }
   // Closing takes back this page's history step; the «popstate» then calls onClose
@@ -194,7 +257,7 @@ export default function AddToCartModal({
     else onClose()
   }
   const handleCheckout = () => {
-    if (orderProduct.soldOut) return
+    if (!validateSelection()) return
     handleAdd()
     onCheckout?.()
   }
@@ -212,7 +275,7 @@ export default function AddToCartModal({
     // Escape closes the small window on top first (a drink's picture, an addition), then the product
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return
-      if (zoomOpenRef.current) setInfoAddition(null)
+      if (zoomOpenRef.current) setZoomBeverage(null)
       else close()
     }
     window.addEventListener("popstate", onPop)
@@ -223,10 +286,8 @@ export default function AddToCartModal({
       window.removeEventListener("keydown", onKey)
     }
   }, [])
-  // Addition whose picture and description are shown in a small window (null = none)
-  const [infoAddition, setInfoAddition] = useState<string | null>(null)
   const zoomOpenRef = useRef(false)
-  zoomOpenRef.current = !!zoomBeverage || !!infoAddition
+  zoomOpenRef.current = !!zoomBeverage
   const additionsCount = availableAdditions.reduce((total, item) => total + (addQtys[item.name] || 0), 0)
   const PAGE = dark ? "#151310" : "#F6EFDF"
   const SOFT = dark ? "rgba(244,238,220,0.04)" : "#fff"
@@ -300,7 +361,7 @@ export default function AddToCartModal({
         <div className="flex flex-shrink-0 items-center rounded-full p-0.5" aria-label="Cantidad del producto" role="group" style={{ background: dark ? "rgba(244,238,220,0.07)" : "rgba(30,30,30,0.06)" }}>
           <button
             type="button"
-            onClick={() => setQty((q) => Math.max(1, q - 1))}
+            onClick={() => changeQuantity(Math.max(1, qty - 1))}
             disabled={qty <= 1}
             aria-label="Una menos"
             className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full font-bold disabled:cursor-default disabled:opacity-35"
@@ -316,7 +377,7 @@ export default function AddToCartModal({
             onChange={(event) => {
               const digits = event.target.value.replace(/\D/g, "").slice(0, 3)
               setQtyDraft(digits)
-              if (Number(digits) >= 1) setQty(Number(digits))
+              if (Number(digits) >= 1) changeQuantity(Number(digits))
             }}
             onFocus={(event) => event.target.select()}
             onBlur={() => setQtyDraft(null)}
@@ -326,7 +387,7 @@ export default function AddToCartModal({
           />
           <button
             type="button"
-            onClick={() => setQty((q) => Math.min(MAX_QTY, q + 1))}
+            onClick={() => changeQuantity(Math.min(MAX_QTY, qty + 1))}
             disabled={qty >= MAX_QTY}
             aria-label="Una más"
             className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full font-bold disabled:cursor-not-allowed disabled:opacity-40"
@@ -408,7 +469,7 @@ export default function AddToCartModal({
                   )}
                   <ZoomableImage
                     src={productPhoto}
-                    alt={isHit ? `${product.name} · ${hitFlavor}` : product.name}
+                    alt={isHit && hitFlavor ? `${product.name} · ${hitFlavor}` : product.name}
                     className={`relative block h-full w-auto max-w-full object-contain ${isHit ? "" : "drop-shadow-[0_18px_24px_rgba(0,0,0,0.45)]"}`}
                   />
                 </>
@@ -508,30 +569,13 @@ export default function AddToCartModal({
 
             {isHit && (
               <Section id="sec-hit" wide title="Sabor" hint="Elige el sabor de tu Hit de litro." summary={hitFlavor}>
-                <div role="radiogroup" aria-label="Sabor del Hit" className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                  {HIT_FLAVORS.map((flavor) => {
-                    const on = flavor === hitFlavor
-                    return (
-                      <button
-                        key={flavor}
-                        type="button"
-                        role="radio"
-                        aria-checked={on}
-                        onClick={() => setHitFlavor(flavor)}
-                        className="cursor-pointer rounded-2xl px-3 py-3 text-sm font-bold transition-colors"
-                        style={{ background: on ? C.mustard : SOFT, color: on ? "#fff" : TEXT, border: `1.5px solid ${on ? C.mustard : BORDER}` }}
-                      >
-                        {flavor}
-                      </button>
-                    )
-                  })}
-                </div>
+                {renderHitFlavor()}
               </Section>
             )}
 
             {!isMenuExtra && (
-              <Section id="sec-sauces" icon={<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2.7c3.2 3.6 5.5 6.9 5.5 10a5.5 5.5 0 0 1-11 0c0-3.1 2.3-6.4 5.5-10Z" /></svg>} title="Salsas" hint={`${SAUCES.length} opciones · elige las que quieras, son gratis`} summary={selSauces.length ? selSauces.join(", ") : undefined} count={selSauces.length ? String(selSauces.length) : undefined}>
-                <button
+              <Section id="sec-sauces" icon={<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2.7c3.2 3.6 5.5 6.9 5.5 10a5.5 5.5 0 0 1-11 0c0-3.1 2.3-6.4 5.5-10Z" /></svg>} title="Salsas" hint={limitedSauces ? "Hasta 4 salsas gratis por hamburguesa a domicilio" : `${SAUCES.length} opciones · elige las que quieras, son gratis`} summary={selSauces.length ? selSauces.join(", ") : undefined} count={limitedSauces ? `${selSauces.length}/${DELIVERY_BURGER_SAUCE_LIMIT}` : selSauces.length ? String(selSauces.length) : undefined}>
+                {!limitedSauces && <button
                   type="button"
                   onClick={() => setSelSauces(selSauces.length === SAUCES.length ? [] : [...SAUCES])}
                   aria-pressed={selSauces.length === SAUCES.length}
@@ -539,7 +583,7 @@ export default function AddToCartModal({
                   style={{ border: `1.5px solid ${C.mustard}`, background: selSauces.length === SAUCES.length ? C.mustard : "transparent", color: selSauces.length === SAUCES.length ? "#fff" : C.mustard }}
                 >
                   {selSauces.length === SAUCES.length ? "Quitar todas" : "Elegir todas las salsas"}
-                </button>
+                </button>}
                 <div role="group" aria-label="Salsas" className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
                   {SAUCES.map((s) => {
                     const on = selSauces.includes(s)
@@ -583,19 +627,8 @@ export default function AddToCartModal({
                         className="flex min-w-0 items-center justify-between gap-2 rounded-xl py-1.5 pl-3 pr-1.5 transition-colors"
                         style={{ border: `1.5px solid ${q ? C.mustard : BORDER}`, background: q ? `${C.mustard}12` : SOFT, opacity: soldOut ? 0.6 : 1 }}
                       >
-                        {a.img && <img src={a.img} alt="" className="h-10 w-10 shrink-0 rounded-lg object-cover" loading="lazy" />}
                         <div className="flex min-w-0 flex-1 flex-col">
-                          {/* Tap the name: its picture and description in a small window */}
-                          <button
-                            type="button"
-                            onClick={() => setInfoAddition(a.name)}
-                            aria-label={`Ver foto y descripción de ${a.label ?? a.name}`}
-                            className="line-clamp-2 cursor-pointer text-left text-sm font-semibold leading-tight underline-offset-2 hover:underline"
-                            style={{ color: TEXT }}
-                          >
-                            {a.label ?? a.name}
-                          </button>
-                          {a.desc && <span className="whitespace-pre-line break-words text-xs" style={{ color: MUTED }}>{a.desc}</span>}
+                          <span className="line-clamp-2 text-sm font-semibold leading-tight" style={{ color: TEXT }}>{a.name}</span>
                           <span className="text-xs font-bold leading-tight" style={{ color: C.mustard }}>
                             +{fmt(a.price)}
                             {soldOut ? (
@@ -605,7 +638,7 @@ export default function AddToCartModal({
                             )}
                           </span>
                         </div>
-                        <QtyStepper value={q} onChange={(n) => setAdd(a.name, n)} max={addMax(a)} disabledPlus={soldOut} label={a.name} color={C.mustard} text={TEXT} />
+                        <QtyStepper value={q} onChange={(n) => setAdd(a.name, n)} max={addMax(a)} disabledPlus={soldOut} onLimit={a.stock == null ? undefined : () => showAdditionLimit(a)} label={a.name} color={C.mustard} text={TEXT} />
                       </div>
                     )
                   })}
@@ -623,9 +656,10 @@ export default function AddToCartModal({
                         <div className="min-w-0 flex-1">
                           <div className="text-sm font-semibold" style={{ color: TEXT }}>{drink.name}</div>
                           {drink.desc && <div className="line-clamp-2 text-xs" style={{ color: MUTED }}>{drink.desc}</div>}
-                          <span className="text-xs font-bold" style={{ color: C.mustard }}>+{fmt(drink.price)}</span>
+                          <span className="text-xs font-bold" style={{ color: C.mustard }}>+{fmt(drink.price)}{drink.soldOut && " · Agotado"}</span>
+                          {isHitDrink(drink.name) && !drink.soldOut && renderHitFlavor()}
                         </div>
-                        <QtyStepper value={Math.min(addQtys[drink.name] || 0, addMax(drink))} onChange={(n) => setAdd(drink.name, n)} max={addMax(drink)} label={drink.name} color={C.mustard} text={TEXT} />
+                        <QtyStepper value={Math.min(addQtys[drink.name] || 0, addMax(drink))} onChange={(n) => setAdd(drink.name, n)} max={addMax(drink)} disabledPlus={drink.soldOut} label={drink.name} color={C.mustard} text={TEXT} />
                       </div>
                     ))}
                   </div>
@@ -748,64 +782,6 @@ export default function AddToCartModal({
         <div className="px-4 py-2.5">{actions}</div>
       </div>
 
-      {infoAddition && (() => {
-        const a = availableAdditions.find((x) => x.name === infoAddition)
-        if (!a) return null
-        const q = addQtys[a.name] || 0
-        const soldOut = a.stock != null && a.stock <= 0
-        return (
-          <div
-            className="fixed inset-0 z-[60] flex items-center justify-center p-4"
-            style={{ background: "rgba(15,12,10,0.6)" }}
-            onClick={(event) => { if (event.target === event.currentTarget) setInfoAddition(null) }}
-            role="dialog"
-            aria-modal="true"
-            aria-label={a.name}
-          >
-            <div className="w-full max-w-sm overflow-hidden rounded-3xl shadow-[0_30px_80px_-30px_rgba(0,0,0,0.6)]" style={{ background: CARD }}>
-              <div className="relative flex h-48 items-center justify-center overflow-hidden" style={{ background: dark ? "#1E1C18" : "#2A2420" }}>
-                {a.img ? (
-                  <img src={a.img} alt={a.label ?? a.name} className="h-full w-full object-cover" />
-                ) : (
-                  <span className="text-5xl" aria-hidden="true">🍔</span>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setInfoAddition(null)}
-                  aria-label="Cerrar"
-                  className="absolute right-3 top-3 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full"
-                  style={{ background: "rgba(255,255,255,0.92)", color: "#1A1714" }}
-                >
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
-                </button>
-              </div>
-              <div className="px-5 pb-5 pt-4">
-                <div className="flex items-baseline justify-between gap-3">
-                  <h3 className="text-lg font-bold leading-tight" style={{ color: TEXT }}>{a.label ?? a.name}</h3>
-                  <span className="flex-shrink-0 text-base font-bold" style={{ color: C.mustard }}>+{fmt(a.price)}</span>
-                </div>
-                {a.desc && <p className="mt-1.5 max-h-[35dvh] overflow-y-auto whitespace-pre-line break-words text-sm" style={{ color: MUTED }}>{a.desc}</p>}
-                {soldOut ? (
-                  <p className="mt-2 text-xs font-semibold" style={{ color: C.red }}>Agotada por ahora</p>
-                ) : a.stock != null && a.stock <= 10 ? (
-                  <p className="mt-2 text-xs font-semibold" style={{ color: MUTED }}>Quedan {a.stock}</p>
-                ) : null}
-                <div className="mt-4 flex items-center justify-between gap-3">
-                  <QtyStepper value={q} onChange={(n) => setAdd(a.name, n)} max={addMax(a)} disabledPlus={soldOut} label={a.name} color={C.mustard} text={TEXT} />
-                  <button
-                    type="button"
-                    onClick={() => setInfoAddition(null)}
-                    className="cursor-pointer rounded-full px-5 py-2 text-sm font-bold"
-                    style={{ background: C.mustard, color: "#fff" }}
-                  >
-                    Listo
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        )
-      })()}
       {zoomBeverage && (
         <div
           className="fixed inset-0 z-[80] flex cursor-zoom-out items-center justify-center p-6"

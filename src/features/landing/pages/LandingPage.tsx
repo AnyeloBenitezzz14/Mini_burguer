@@ -722,6 +722,7 @@ export default function LandingPage({
       {addProduct && (
         <AddToCartModal
           product={addProduct}
+          cart={cart}
           onClose={() => setAddProduct(null)}
           onAdd={addToCart}
           onCheckout={onCheckout}

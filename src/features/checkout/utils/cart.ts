@@ -1,4 +1,24 @@
-import type { CartItem } from "@/shared/types"
+import { allMenuProducts } from "@/features/menu/data/products"
+import { normalizeName } from "@/shared/utils/format"
+import type { CartItem, DeliveryInfo } from "@/shared/types"
+
+export const CHECKOUT_DRAFT_KEY = "checkout-draft"
+export const DELIVERY_BURGER_SAUCE_LIMIT = 4
+
+export function savedDeliveryMethod(): DeliveryInfo["tipoEntrega"] {
+  try {
+    const method = JSON.parse(sessionStorage.getItem(CHECKOUT_DRAFT_KEY) || "{}")?.deliveryMethod
+    if (method === "local" || method === "recoger") return method
+  } catch {
+    // A malformed draft uses the checkout's default.
+  }
+  return "domicilio"
+}
+
+export const burgerOverSauceLimit = (cart: CartItem[]) =>
+  cart.find((item) => item.qty > 0 && (item.sauces?.length ?? 0) > DELIVERY_BURGER_SAUCE_LIMIT &&
+    allMenuProducts().some((product) => product.cat === "hamburguesas" &&
+      (product.id === item.productId || normalizeName(product.name) === normalizeName(item.name))))
 
 // Adds an item to the cart; if the same product with the same sauces and additions is
 // already there, only its quantity goes up

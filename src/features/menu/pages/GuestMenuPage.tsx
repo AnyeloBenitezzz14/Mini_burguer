@@ -28,6 +28,7 @@ export default function GuestMenuPage({
     qty: number,
     sauces: string[],
     additions: { name: string; qty: number; price: number }[],
+    note?: string,
   ) => {
     setCart((items) =>
       addCartItem(items, {
@@ -40,6 +41,7 @@ export default function GuestMenuPage({
         img: product.img,
         sauces,
         additions,
+        ...(note ? { note } : {}),
       }),
     )
     setAddProduct(null)
@@ -87,6 +89,7 @@ export default function GuestMenuPage({
       {addProduct && (
         <AddToCartModal
           product={addProduct}
+          cart={cart}
           onClose={() => setAddProduct(null)}
           onAdd={addToCart}
           onCheckout={onCheckout}
