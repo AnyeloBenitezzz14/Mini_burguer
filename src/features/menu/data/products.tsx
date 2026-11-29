@@ -563,7 +563,10 @@ export const isSodaName = (name: string | number | undefined) => SODA_RE.test(St
 // Resale items with their own stock, bought in Compras: sodas (product of «Bebidas») and additions («Adiciones»)
 export const ADDITION_PRODUCT = "Adiciones"
 export const isStockedExtra = (name: string | number | undefined) =>
-  isSodaName(name) || ADDITIONS.some((a) => normalizeName(a.name) === normalizeName(String(name ?? "")))
+  isSodaName(name) ||
+  ADDITIONS.some((a) => normalizeName(a.name) === normalizeName(String(name ?? ""))) ||
+  // Any other drink of «Bebidas» (Hit, Mr. Tea...) is a finished product too: bought ready, with its own stock
+  MENU_EXTRAS.some((x) => x.cat === "bebidas" && normalizeName(x.name) === normalizeName(String(name ?? "")))
 
 export const sodaImage = (name: string | number | undefined) => {
   const m = SODA_RE.exec(String(name ?? ""))

@@ -351,7 +351,8 @@ export const DB_SYNC: Record<string, SyncSpec> = {
     toBody: (row) => ({
       nombre: text(row[0]),
       nit: text(row[1]),
-      correo: optionalEmail(row[2]),
+      // "" (not omitted) so a cleared e-mail is cleared in the backend too
+      correo: text(row[2]),
       telefono: text(row[3]),
       contacto: text(row[4]),
       direccion: text(row[5]),
@@ -360,7 +361,7 @@ export const DB_SYNC: Record<string, SyncSpec> = {
       contacto_tipo_documento: text(row[8]),
       contacto_documento: text(row[9]),
       contacto_telefono: text(row[12]),
-      contacto_correo: optionalEmail(row[13]),
+      contacto_correo: text(row[13]),
       contacto_cargo: text(row[14]),
       tipo: text(row[15]) || "Persona jurídica",
     }),

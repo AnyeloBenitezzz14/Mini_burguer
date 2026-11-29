@@ -4,21 +4,48 @@ import { orderDbId } from "@/features/orders/utils/orders"
 import { api } from "@/shared/services/api"
 import type { DbRecord, Order, User } from "@/shared/types"
 
-// A copy of the orders from the backend, per tab: a client tab only holds its own, the admin tab all of them
-export const loadOrders = (): Order[] => {
-  try {
-    return JSON.parse(sessionStorage.getItem("orders") || "[]")
-  } catch {
-    return []
-  }
+// A copy of the orders from the backend, in memory (a client tab only holds its own, the admin tab all of them).
+// It used to live in sessionStorage: with the proofs' images it filled up (~70 orders) and, as the error was ignored,
+// the panel kept showing the old list. Each reload of the page reads them again from the backend.
+let orders: Order[] = []
+try {
+  sessionStorage.removeItem("orders")
+} catch {
+  // storage blocked: nothing to clean up
+}
+export const loadOrders = (): Order[] => orders
+
+export const saveOrders = (next: Order[]) => {
+  orders = next
 }
 
-export const saveOrders = (orders: Order[]) => {
-  try {
-    sessionStorage.setItem("orders", JSON.stringify(orders))
-  } catch {
-    // storage full: the orders are re-read from the backend on the next refresh
+// A proof from a list comes without its image: «pedido:<id>:<position>[:<hash>]» says where to fetch it (the hash
+// makes a new ref when a proof is removed and the others move up)
+const REMOTE_PROOF = /^pedido:(\d+):(\d+)(?::[\w-]+)?$/
+export const remoteProof = (orderId: string, index: number, hash?: string) =>
+  `pedido:${orderDbId(orderId)}:${index}${hash ? `:${hash}` : ""}`
+export const isRemoteProof = (src: string) => REMOTE_PROOF.test(src)
+const proofImages = new Map<string, Promise<string>>()
+export const loadProofImage = (ref: string) => {
+  const match = REMOTE_PROOF.exec(ref)
+  if (!match) return Promise.resolve(ref)
+  let image = proofImages.get(ref)
+  if (!image) {
+    image = api<{ imagen: string }>(`/pedidos/${match[1]}/comprobantes/${match[2]}`).then((r) => r.imagen)
+    // A failed one is asked again next time
+    image.catch(() => proofImages.delete(ref))
+    proofImages.set(ref, image)
   }
+  return image
+}
+type Proof = NonNullable<Order["proofs"]>[number]
+// The image of a proof: already here (one order) or where to fetch it (lists)
+export const proofSrc = (order: Order, proof: Proof, position: number) => proof.image || remoteProof(order.id, proof.index ?? position, proof.hash)
+// The latest proof sent: the one the panel validates
+export const latestProofSrc = (order?: Order) => {
+  if (!order) return ""
+  const last = order.proofs?.at(-1)
+  return order.voucher || (last ? proofSrc(order, last, (order.proofs?.length ?? 1) - 1) : order.hasVoucher ? remoteProof(order.id, 0) : "")
 }
 
 export const orderFromDb = (p: DbRecord): Order => ({
@@ -38,15 +65,22 @@ export const orderFromDb = (p: DbRecord): Order => ({
   estimacion: p.estimacion_inicial || undefined,
   notas: p.observacion || "",
   pago: p.metodo_pago || "Efectivo",
+  // A list brings no images (voucher stays empty and each proof is fetched when shown); one order brings them
   voucher: p.comprobante || undefined,
+  hasVoucher: !!p.comprobante || (Array.isArray(p.comprobantes) && p.comprobantes.length > 0),
   // Older proofs are just the image; newer ones carry the bank reference and the amount sent
-  proofs: (Array.isArray(p.comprobantes) ? p.comprobantes : p.comprobante ? [p.comprobante] : []).map((x: string | DbRecord) =>
+  proofs: (Array.isArray(p.comprobantes) ? p.comprobantes : p.comprobante ? [p.comprobante] : []).map((x: string | DbRecord, i: number) =>
     typeof x === "string"
-      ? { image: x }
-      : { image: String(x.imagen ?? ""), reference: x.referencia || undefined, amount: Number(x.valor) || undefined, uploadedAt: x.subido_en || undefined, doubtful: !!x.dudoso },
-  ),
-  vouchers: (Array.isArray(p.comprobantes) ? p.comprobantes : p.comprobante ? [p.comprobante] : []).map((x: string | DbRecord) =>
-    typeof x === "string" ? x : String(x.imagen ?? ""),
+      ? { image: x, index: i }
+      : {
+          image: x.imagen ? String(x.imagen) : undefined,
+          index: Number(x.indice ?? i),
+          hash: x.hash ? String(x.hash) : undefined,
+          reference: x.referencia || undefined,
+          amount: Number(x.valor) || undefined,
+          uploadedAt: x.subido_en || undefined,
+          doubtful: !!x.dudoso,
+        },
   ),
   items: p.items.map((it: DbRecord, i: number) => {
     const product = allMenuProducts().find((x) => x.name === it.producto)
@@ -84,7 +118,7 @@ export const refreshOrders = async (role: User["role"]) => {
 
 // Saves the panel's changes to a client order (status, payment, production)
 // Resolves when saved: when it's marked «Pagado», the backend has created its sale by then
-export const pushOrder = (id: string): Promise<unknown> => {
+export const pushOrder = (id: string, extra: Record<string, unknown> = {}): Promise<unknown> => {
   const o = loadOrders().find((order) => order.id === id)
   if (!o) return Promise.resolve()
   return api(`/pedidos/${orderDbId(o.id)}`, "PATCH", {
@@ -93,6 +127,7 @@ export const pushOrder = (id: string): Promise<unknown> => {
     motivo_rechazo_pago: o.paymentRejectionReason ?? null,
     produccion_autorizada: !!o.productionAuthorized,
     registros_produccion: o.productionRecords ?? [],
+    ...extra,
   }).catch((err) => {
     // The admin panel shows it in its red notice (a Windows alert would block the screen)
     const message = `El pedido ${o.id} no se guardó en la base de datos: ${(err as Error).message}`

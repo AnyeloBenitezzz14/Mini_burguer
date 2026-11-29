@@ -6,9 +6,9 @@ import { getDashPeriod } from "@/features/admin/utils/dashboard"
 import { buildProductionRows, clientOrderToPanelRow, isPedidoProduction, isProductionEditLocked, isSupplyProductRow, derivePedidoPayment, fixShiftedSale, isActiveStatus, isCounterClientRow, isNaturalSupplier, isReturnedLoss, isSuperAdminRow, nextAutoSaleCode, parseMainSupplies, parsePurchaseLines, permsFromDb, permsToDb, productionLabel, roleLabel, saleTypeOf, supplierRequiredKeys, supplyAsProduct, syncIdIndex, text, withId, withPanelId } from "@/features/admin/utils/rows"
 import { loadRegisteredClients } from "@/features/auth/services/auth.service"
 import { ADDITION_PRODUCT, SODA_PRODUCT, SODA_RE, currentCategory, isSodaName, isStockedExtra, sodaImage } from "@/features/menu/data/products"
-import { loadOrders, orderFromDb, pushOrder, readVoucher, saveOrders } from "@/features/orders/services/orders.service"
-import { isSplitModality, isTransferPaymentMethod, orderDbId } from "@/features/orders/utils/orders"
-import { appAlert } from "@/shared/components/AppDialog"
+import { latestProofSrc, loadOrders, orderFromDb, pushOrder, readVoucher, saveOrders } from "@/features/orders/services/orders.service"
+import { MIXED_MODALITY, isSplitModality, isTransferPaymentMethod, orderDbId } from "@/features/orders/utils/orders"
+import { appAlert, appConfirm } from "@/shared/components/AppDialog"
 import { Ico } from "@/shared/components/icons"
 import { FIRST_DAY } from "@/shared/constants"
 import { api, imageUrl } from "@/shared/services/api"
@@ -46,6 +46,9 @@ function playOrderChime() {
     // no audio available: the notice still shows
   }
 }
+
+// «Solo alcanza para N»: from how many units a product left to prepare gets an alert
+const LOW_PREPARABLE = 5
 
 export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
   onSwitchToClient: () => void
@@ -109,7 +112,7 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
             ? "Transferencia por verificar"
             : "Pedido por confirmar",
         message: `${o.cliente} hizo el pedido ${o.id} por ${fmt(o.total)}${
-          o.voucher ? " y subió el comprobante de pago" : ""
+          o.hasVoucher ? " y subió el comprobante de pago" : ""
         }.`,
         module: "Pedidos",
         time: o.date,
@@ -344,7 +347,89 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   // Real low-stock alerts from the active insumos, before the order ones
+  const getProductRecipe = (product: (string | number)[] | undefined) => {
+    if (!product) return []
+    // A producto de insumo (e.g. a house sauce): its recipe is the insumo's ficha «Nombre (cantidad unidad)»,
+    // per one unit of what it prepares
+    if (isSupplyProductRow(product)) {
+      const supply = rows.insumos?.find((candidate) => candidate[0] === product[0])
+      return parseMainSupplies(supply?.[10])
+        .map((part) => ({ name: part.name.trim(), quantity: Number(part.quantity), unit: part.unit }))
+        .filter((item) => item.name && Number.isFinite(item.quantity) && item.quantity > 0 && item.unit)
+    }
+    try {
+      const recipe = JSON.parse(String(product[9] ?? "[]"))
+      if (Array.isArray(recipe)) {
+        return recipe
+          .map((item) => ({
+            name: String(item.name ?? "").trim(),
+            quantity: Number(item.quantity),
+            unit: String(item.unit ?? "").trim(),
+          }))
+          .filter(
+            (item) => item.name && Number.isFinite(item.quantity) && item.quantity > 0 && item.unit,
+          )
+      }
+
+    } catch {
+      // Older product rows have only a comma-separated list of ingredient names.
+    }
+    return String(product[7] ?? "")
+      .split(",")
+      .map((name) => name.trim())
+      .filter(Boolean)
+      .map((name) => ({
+        name,
+        quantity: 1,
+        unit: String(rows.insumos?.find((supply) => supply[0] === name)?.[2] ?? "und"),
+      }))
+  }
+  // How many of a product its insumos in stock make (by its ficha técnica) and which insumo limits it. null without
+  // a full ficha (quantity and unit per insumo)
+  const preparable = (p: Row) => {
+    if (!String(p[9] ?? "").trim().startsWith("[")) return null
+    let units = Infinity
+    let limit: Row | undefined
+    // The store hides it as soon as one of its insumos is under its minimum (even if a few can still be made)
+    let belowMin: Row | undefined
+    for (const ingredient of getProductRecipe(p)) {
+      const supply = rows.insumos?.find((s) => normalizeName(s[0]) === normalizeName(ingredient.name))
+      const unit = String(supply?.[2] ?? "").trim()
+      const perUnit = supply && unit ? toBaseQuantity(ingredient.quantity, ingredient.unit, unit, packOf(supply)) : null
+      if (!supply || !perUnit || perUnit <= 0) return null
+      const enough = isActiveStatus(supply[12]) ? Math.floor(Math.max(0, Number(supply[4]) || 0) / perUnit + 1e-9) : 0
+      if (enough < units) {
+        units = enough
+        limit = supply
+      }
+      if (!belowMin && (Number(supply[4]) || 0) < (Number(supply[5]) || 0)) belowMin = supply
+    }
+    return limit ? { units, limit, belowMin } : null
+  }
   const notifications: AdminNotification[] = [
+    // Products whose insumos in stock (by their ficha técnica) cover only a few more: LOW_PREPARABLE or fewer.
+    // Drinks and additions have their own stock alert below
+    ...(rows.producto || []).flatMap((p, i) => {
+      if (!isActiveStatus(p[4]) || isSupplyProductRow(p) || [SODA_PRODUCT, ADDITION_PRODUCT].includes(String(p[1]))) return []
+      const made = preparable(p)
+      if (!made || made.units > LOW_PREPARABLE) return []
+      const { units, limit, belowMin } = made
+      const left = qtyLabel(Math.max(0, Number(limit[4]) || 0), String(limit[2] ?? ""), packOf(limit))
+      const hidden = belowMin
+        ? ` Oculto en la tienda: ${String(belowMin[0])} está bajo su mínimo.`
+        : ""
+      return [{
+        id: 9000 + i,
+        type: units === 0 ? ("danger" as const) : ("warn" as const),
+        title: units === 0 ? "No se puede preparar" : `Solo alcanza para ${units}`,
+        message: units === 0
+          ? `${String(p[0])}: no alcanza ${String(limit[0])} (quedan ${left}). Oculto en la tienda.`
+          : `Solo hay insumos para ${units} ${String(p[0])}: lo limita ${String(limit[0])} (quedan ${left}).${hidden}`,
+        module: "Insumos",
+        time: "Ahora",
+        target: "insumos" as const,
+      }]
+    }),
     ...(rows.insumos || []).flatMap((r, i) =>
       isActiveStatus(r[12]) && Number(r[4]) <= Number(r[5])
         ? [{
@@ -362,7 +447,7 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
     ...(rows.producto || []).flatMap((p, i) => {
       const stock = Number(p[12]) || 0
       const bought = (rows.compras || []).some((c) => parsePurchaseLines(c[6]).some((l) => normalizeName(l.name) === normalizeName(p[0])))
-      return ((p[1] === SODA_PRODUCT && isSodaName(p[0])) || p[1] === ADDITION_PRODUCT) && isActiveStatus(p[4]) && bought && stock <= (Number(p[14]) || 0)
+      return (p[1] === SODA_PRODUCT || p[1] === ADDITION_PRODUCT) && isActiveStatus(p[4]) && bought && stock <= (Number(p[14]) || 0)
         ? [{
             id: 7000 + i,
             type: stock <= 0 ? ("danger" as const) : ("warn" as const),
@@ -628,6 +713,9 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
   useEffect(() => {
     Object.keys(PANEL_SYNC).forEach(loadPanel)
   }, [])
+  // What the server keeps of a row: every cell, with the id's own cell empty (it lives in its column). Cells after
+  // the id hold data too (a sale's annulment reason, a return's status, what was paid on a panel order)
+  const panelData = (row: Row, idIndex: number) => row.map((value, i) => (i === idIndex ? "" : value ?? ""))
   // Panel rows the server refused to create (skipped until they change)
   const failedCreates = useRef(new WeakSet<Row>())
   useEffect(() => {
@@ -656,7 +744,7 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
           const json = JSON.stringify(row)
           if (saved.get(id) === json) continue
           saved.set(id, json)
-          api(`${spec.path}/${id}`, "PUT", { datos_panel: row.slice(0, spec.idIndex) }).catch((err) => {
+          api(`${spec.path}/${id}`, "PUT", { datos_panel: panelData(row, spec.idIndex) }).catch((err) => {
             saved.delete(id)
             notifyError(`No se guardó en la base de datos: ${(err as Error).message}`)
           })
@@ -675,7 +763,7 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
       // New rows: mark them while they are created so they're sent only once
       created.forEach((row) => {
         const tempId = `guardando-${Math.random().toString(36).slice(2)}`
-        const data = row.slice(0, spec.idIndex)
+        const data = panelData(row, spec.idIndex)
         setRows((current) => ({
           ...current,
           [sec]: (current[sec] || []).map((r) => (r === row ? withPanelId(r, spec.idIndex, tempId) : r)),
@@ -718,7 +806,8 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
   const proofOf = (orderIndex: number) => {
     const code = String(rows.pedidos?.[orderIndex]?.[0] ?? "")
     const shop = code ? loadOrders().find((order) => order.id === code) : undefined
-    return shop?.voucher || paymentProofs[orderIndex] || ""
+    // A shop order's image may not be here yet (lists don't bring it): ProofImage fetches it when shown
+    return latestProofSrc(shop) || paymentProofs[orderIndex] || ""
   }
   const [paymentProofDraft, setPaymentProofDraft] = useState("")
   // Order detail › validating a transfer: what the bank shows was received ("" = what the client said)
@@ -945,8 +1034,9 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
     for (const role of rows.roles || []) {
       const id = role[DB_SYNC.roles.idIndex]
       const name = String(role[0] ?? "")
-      if (!id || name.toLowerCase() === "administrador") continue
-      const permisos = permsToDb(rolesPerms[name] || {})
+      // A role whose permissions haven't loaded yet is never sent: it would be saved empty (wiping it) for a moment
+      if (!id || name.toLowerCase() === "administrador" || !rolesPerms[name]) continue
+      const permisos = permsToDb(rolesPerms[name])
       const json = JSON.stringify(permisos)
       if (permsSaved.current.get(id) === json) continue
       permsSaved.current.set(id, json)
@@ -1067,7 +1157,7 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
     (rows.compras || []).some((c) => parsePurchaseLines(c[6]).some((l) => normalizeName(l.name) === normalizeName(name)))
   // Every soda for sale, named like the order line (Productos already lists them)
   // (and the additions: bought and sold the same way)
-  const sodaOptions = (rows.producto || []).filter((p) => (p[1] === SODA_PRODUCT && isSodaName(p[0])) || p[1] === ADDITION_PRODUCT).map((p) => String(p[0]))
+  const sodaOptions = (rows.producto || []).filter((p) => p[1] === SODA_PRODUCT || p[1] === ADDITION_PRODUCT).map((p) => String(p[0]))
   const getAvailableInsumos = () =>
     [...new Set((rows.insumos || []).map((row) => String(row[0] ?? "").trim()).filter(Boolean))].sort((a, b) =>
       a.localeCompare(b),
@@ -1084,43 +1174,6 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
       // Existing preparation text is displayed as one or more legacy steps.
     }
     return value.split(/\r?\n/).map((step) => step.trim()).filter(Boolean)
-  }
-  const getProductRecipe = (product: (string | number)[] | undefined) => {
-    if (!product) return []
-    // A producto de insumo (e.g. a house sauce): its recipe is the insumo's ficha «Nombre (cantidad unidad)»,
-    // per one unit of what it prepares
-    if (isSupplyProductRow(product)) {
-      const supply = rows.insumos?.find((candidate) => candidate[0] === product[0])
-      return parseMainSupplies(supply?.[10])
-        .map((part) => ({ name: part.name.trim(), quantity: Number(part.quantity), unit: part.unit }))
-        .filter((item) => item.name && Number.isFinite(item.quantity) && item.quantity > 0 && item.unit)
-    }
-    try {
-      const recipe = JSON.parse(String(product[9] ?? "[]"))
-      if (Array.isArray(recipe)) {
-        return recipe
-          .map((item) => ({
-            name: String(item.name ?? "").trim(),
-            quantity: Number(item.quantity),
-            unit: String(item.unit ?? "").trim(),
-          }))
-          .filter(
-            (item) => item.name && Number.isFinite(item.quantity) && item.quantity > 0 && item.unit,
-          )
-      }
-
-    } catch {
-      // Older product rows have only a comma-separated list of ingredient names.
-    }
-    return String(product[7] ?? "")
-      .split(",")
-      .map((name) => name.trim())
-      .filter(Boolean)
-      .map((name) => ({
-        name,
-        quantity: 1,
-        unit: String(rows.insumos?.find((supply) => supply[0] === name)?.[2] ?? "und"),
-      }))
   }
   const getAdminOrderLines = (order: (string | number)[] | undefined): AdminOrderLine[] => {
     if (!order) return []
@@ -1190,6 +1243,14 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
     }
     const order = rows.pedidos?.find((candidate) => candidate[0] === sale[9])
     return getAdminOrderLines(order)
+  }
+  // Why a product can't be ordered from the panel right now ("" = it can): shown as a red ribbon on its card
+  const productBlock = (p?: Row) => {
+    if (!p) return ""
+    if (!isActiveStatus(p[4])) return "Inactivo"
+    if (String(p[10] ?? "Disponible").toLowerCase() === "no disponible") return "No disponible"
+    if (isStockedExtra(String(p[0])) || p[1] === SODA_PRODUCT) return (Number(stockOf(p[0])) || 0) <= 0 ? "Falta stock" : ""
+    return preparable(p)?.units === 0 ? "Falta stock" : ""
   }
   const getAvailableProductos = () => {
     const options = (rows.producto || [])
@@ -2285,6 +2346,29 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
         ...current,
         "1": "Agrega al menos un producto al pedido.",
       }))
+      return
+    }
+    // A store order is the server's: only its products change, there (and only while «Recibido»), with its new total
+    const editedShopOrder = sec === "pedidos" && modal.mode === "edit" ? String(rows.pedidos?.[modal.idx!]?.[0] ?? "") : ""
+    if (editedShopOrder && loadOrders().some((o) => o.id === editedShopOrder)) {
+      try {
+        const notice = await changeOrderProducts(
+          editedShopOrder,
+          pedidoOrderLines.map((line) => ({
+            id: line.id,
+            name: line.product,
+            quantity: line.quantity,
+            category: line.category,
+            ...(line.parentId ? { parentId: line.parentId } : {}),
+            ...(line.sauces?.length ? { sauces: line.sauces } : {}),
+            ...(line.note ? { note: line.note } : {}),
+          })),
+        )
+        if (notice) void appAlert(notice, `Cambiaron los productos de ${editedShopOrder}`)
+        setModal({ mode: null, section: "", idx: null })
+      } catch (error) {
+        setSaveError(`No se cambiaron los productos de ${editedShopOrder}: ${(error as Error).message}`)
+      }
       return
     }
     if (sec === "producto") {
@@ -3427,21 +3511,28 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
     Entregado: "Entregado",
   }
   // Choosing the current status again still catches up production that fell behind
-  const setOrderPayment = (orderIndex: number, status: string) => {
+  // paidAtShop: a cash-on-delivery order the client already paid at the shop (recorded; else only the courier marks it)
+  const setOrderPayment = (orderIndex: number, status: string, paidAtShop = false) => {
     const order = rows.pedidos?.[orderIndex]
-    if (!order || nextPaymentStatus(String(order[8] || "Pendiente"), String(order[5] ?? "")) !== status) return
+    if (!order || (!paidAtShop && nextPaymentStatus(String(order[8] || "Pendiente"), String(order[5] ?? "")) !== status)) return
+    if (status === "Pagado" && collectedAtDoor(order) && !paidAtShop && !isCourier) {
+      notifyError(doorDeliveryMessage)
+      return
+    }
     const orderId = String(order[0])
     // Shop orders also keep it on the order the client sees. Their sale is created by the server when the
     // payment is saved (one per order); then the sales list is reloaded to show it
     const shopOrder = loadOrders().some((o) => o.id === orderId)
     if (shopOrder) {
       saveOrders(loadOrders().map((o) => (o.id === orderId ? { ...o, paymentStatus: status as Order["paymentStatus"] } : o)))
-      pushOrder(orderId).then(() => { if (status === "Pagado") loadPanel("ventas") })
+      pushOrder(orderId, paidAtShop ? { pagado_en_local: true } : {}).then(() => { if (status === "Pagado") loadPanel("ventas") })
     }
     setRows((current) => {
       const pedidos = [...(current.pedidos || [])]
       const updated = [...pedidos[orderIndex]]
       updated[8] = status
+      // [15] «Sí» = paid at the shop (the server lets the admin mark a cash-on-delivery order «Pagado» only then)
+      if (paidAtShop) updated[15] = "Sí"
       pedidos[orderIndex] = updated
       if (shopOrder || status !== "Pagado" || (current.ventas || []).some((sale) => sale[9] === updated[0])) return { ...current, pedidos }
       // Same columns as a sale made in the form: [0 código, 1 vendedor, 2 cliente, 3 fecha, 4 tipo,
@@ -3467,12 +3558,73 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
     })
   }
   const unpaidDeliveryMessage = "El pedido no se ha cancelado del todo. Actualiza el estado del pago a «Pagado» antes de marcarlo como «Entregado»."
+  // The user is a courier (DOMICILIARIO): the one who collects cash on delivery and hands the order over
+  const isCourier = !!user?.roles?.includes("DOMICILIARIO")
+  const isHomeDelivery = (order?: Row) => {
+    const shop = loadOrders().find((o) => o.id === String(order?.[0]))
+    return shop ? shop.tipoEntrega === "domicilio" : String(order?.[3] ?? "") === "Domicilio"
+  }
+  // Cash on delivery to an address (or the cash part of a mixed payment): the courier collects it at the door, so
+  // the panel doesn't mark it «Pagado» (unless the client already paid at the shop)
+  const collectedAtDoor = (order?: Row) => {
+    if (!order || !isHomeDelivery(order)) return false
+    const shop = loadOrders().find((o) => o.id === String(order[0]))
+    return shop ? shop.pago === "Efectivo" || !!shop.mixed : String(order[4]) === "Efectivo" || String(order[5]) === MIXED_MODALITY
+  }
+  const doorDeliveryMessage = "Este pedido lo entrega y lo cobra el domiciliario: él lo deja «Pagado» y «Entregado» al recibir el dinero."
+  // What's left to collect when it's handed over
+  const amountDue = (order?: Row) => {
+    const status = String(order?.[8] || "Pendiente")
+    const total = Number(order?.[6]) || 0
+    if (status === "Pagado") return 0
+    if (status !== "Abonado") return total
+    const shop = loadOrders().find((o) => o.id === String(order?.[0]))
+    return Math.max(0, total - (Number(shop?.deposit) || Number(order?.[14]) || Math.ceil(total / 2)))
+  }
+  const [courierCash, setCourierCash] = useState("")
+  // Typed for one order: opening another one (or closing) must not carry it over (B3)
+  useEffect(() => setCourierCash(""), [modal.section, modal.idx])
+  // The courier hands it over and gets paid: the server leaves it «Pagado» and «Entregado» (with its production
+  // order and its sale) in one go — the same route the mobile app uses
+  const deliverOrder = async (orderIndex: number) => {
+    const order = rows.pedidos?.[orderIndex]
+    if (!order) return
+    const code = String(order[0])
+    const shop = loadOrders().some((o) => o.id === code)
+    const id = shop ? orderDbId(code) : order[PANEL_SYNC.pedidos.idIndex]
+    if (!id) {
+      notifyError(`El pedido ${code} todavía se está guardando. Intenta de nuevo en unos segundos.`)
+      return
+    }
+    const due = amountDue(order)
+    const cash = Number(courierCash || due)
+    try {
+      await api(`/pedidos/${id}/entrega`, "POST", due > 0 ? { efectivo: cash } : {})
+    } catch (error) {
+      notifyError(`No se confirmó la entrega de ${code}: ${(error as Error).message}`)
+      return
+    }
+    if (shop) saveOrders(loadOrders().map((o) => (o.id === code ? { ...o, status: "Entregado", paymentStatus: "Pagado" } : o)))
+    setCourierCash("")
+    ;["pedidos", "produccion", "ventas"].forEach((sec) => loadPanel(sec))
+    void appAlert(`${code} quedó entregado${due > 0 ? ` y se registró el cobro de ${fmt(cash)}` : ""}.`, "Entrega confirmada")
+  }
+  // The client of a cash-on-delivery order already paid at the shop: the admin may mark it «Pagado» (it's recorded)
+  const markPaidAtShop = async (orderIndex: number) => {
+    const order = rows.pedidos?.[orderIndex]
+    if (!order) return
+    const ok = await appConfirm(`¿El cliente ya pagó ${fmt(amountDue(order))} en el local? El pedido quedará «Pagado» y se registra que pagó en el local.`, {
+      title: "Pagó en el local",
+      confirmText: "Sí, ya pagó",
+    })
+    if (ok) setOrderPayment(orderIndex, "Pagado", true)
+  }
   const setClientOrderStatus = async (orderIndex: number, status: string, fromProduction = false) => {
     const order = rows.pedidos?.[orderIndex]
     if (!order) return
     const orderId = String(order[0])
     if (status === "Entregado" && order[7] !== status && order[8] !== "Pagado") {
-      notifyError(unpaidDeliveryMessage)
+      notifyError(collectedAtDoor(order) ? doorDeliveryMessage : unpaidDeliveryMessage)
       return
     }
     // Move the order's production first; "En cocina" takes the supplies out of the stock
@@ -3898,8 +4050,8 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
         }
         continue
       }
-      // A resale soda carries its own stock (its product): one sold = one out, once it has ever been bought
-      if (isStockedExtra(item.name)) {
+      // A resale drink (soda, Hit...) or addition carries its own stock (its product): one sold = one out, once bought
+      if (isStockedExtra(item.name) || String(rows.producto?.find((candidate) => candidate[0] === item.name)?.[1] ?? "") === SODA_PRODUCT) {
         if (wasBought(item.name)) add(item.name, item.quantity, "und")
         continue
       }
@@ -3958,13 +4110,14 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
     // false when the order itself is changing (it moves its production order, not the other way round)
     followOrder = true,
   ): Promise<boolean> => {
-    if (!canDo("produccion", "EDITAR")) return false
+    // Whoever edits orders moves their production order too (same status), like the server allows
+    if (!canDo("produccion", "EDITAR") && !canDo("pedidos", "EDITAR")) return false
     const sourceRow = rows.produccion?.[rowIndex]
     if (!sourceRow) return false
     if (String(sourceRow[8]) === nextStatus) return true
     const linkedOrder = (rows.pedidos || []).find((order) => String(order[0]) === String(sourceRow[15] ?? ""))
     if (nextStatus === "Entregado" && linkedOrder && linkedOrder[8] !== "Pagado") {
-      notifyError(unpaidDeliveryMessage)
+      notifyError(collectedAtDoor(linkedOrder) ? doorDeliveryMessage : unpaidDeliveryMessage)
       return false
     }
     // Supplies leave the stock once, when the order reaches «En cocina» (or jumps past it, e.g. straight to
@@ -4282,19 +4435,23 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
     }
     return []
   }
-  // Pérdidas row: [0 insumo, 1 "0.5 kg", 4 fecha]; valued at the insumo's unit cost (fully returned = no loss)
+  // Pérdidas row: [0 insumo, 1 "0.5 kg", 4 fecha, 8 "0.2 kg" returned to the purchase]; what's left is valued at
+  // the insumo's unit cost (fully returned = no loss; partly returned = only what wasn't returned)
+  const amountOf = (v: string | number | undefined) => parseFloat(String(v ?? "").replace(",", ".")) || 0
   const lossValue = (r: (string | number)[]) =>
-    isReturnedLoss(r) ? 0 : (parseFloat(String(r[1] ?? "").replace(",", ".")) || 0) * costOf(r[0])
+    isReturnedLoss(r) ? 0 : Math.max(0, amountOf(r[1]) - amountOf(r[8])) * costOf(r[0])
   const sumIn = (start: Date, end: Date) => ({
     sales: validSales.filter((r) => within(r[3], start, end)).reduce((t, r) => t + saleTotal(r), 0),
     losses: (rows.perdidas || []).filter((r) => within(r[4], start, end)).reduce((t, r) => t + lossValue(r), 0),
   })
   const periodSales = validSales.filter((r) => within(r[3], period.start, period.end))
-  const periodReturns = (rows.devoluciones || []).filter((r) => within(r[5], period.start, period.end))
+  // Devoluciones row: [5 fecha, 9 estado]; an annulled one isn't a return (like a voided sale)
+  const validReturns = (rows.devoluciones || []).filter((r) => isStatusActive(r[9] || "Activa"))
+  const periodReturns = validReturns.filter((r) => within(r[5], period.start, period.end))
   const totals = sumIn(period.start, period.end)
   const prevSales = validSales.filter((r) => within(r[3], period.prevStart, period.start))
   const prevTotals = sumIn(period.prevStart, period.start)
-  const prevReturns = (rows.devoluciones || []).filter((r) => within(r[5], period.prevStart, period.start)).length
+  const prevReturns = validReturns.filter((r) => within(r[5], period.prevStart, period.start)).length
   const chart = {
     labels: period.buckets.map((b) => b.label),
     values: period.buckets.map((b) => sumIn(b.start, b.end).sales),
@@ -4725,6 +4882,7 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
     getAdminOrderLines,
     getSaleOrderLines,
     getAvailableProductos,
+    productBlock,
     getProductionOrderItems,
     getNonconformingProductOptions,
     getNonconformingItemUnit,
@@ -4775,6 +4933,14 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
     getAnulAssessment,
     toggleStatus,
     approveOrderForProduction,
+    isCourier,
+    isHomeDelivery,
+    collectedAtDoor,
+    amountDue,
+    courierCash,
+    setCourierCash,
+    deliverOrder,
+    markPaidAtShop,
     ORDER_TO_PRODUCTION,
     setOrderPayment,
     setClientOrderStatus,

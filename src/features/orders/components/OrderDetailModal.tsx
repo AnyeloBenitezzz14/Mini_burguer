@@ -4,6 +4,8 @@ import { PRODUCTS, isSodaName, sodaPhoto } from "@/features/menu/data/products"
 import OrderItemPhoto from "@/features/orders/components/OrderItemPhoto"
 import PaymentAccounts from "@/features/checkout/components/PaymentAccounts"
 import VoucherInput from "@/features/orders/components/VoucherInput"
+import ProofImage from "@/features/orders/components/ProofImage"
+import { proofSrc } from "@/features/orders/services/orders.service"
 import { appConfirm } from "@/shared/components/AppDialog"
 import { ORDER_STEPS, clientPaymentLabel, clientStatusLabel } from "@/features/orders/utils/orders"
 import { Ico } from "@/shared/components/icons"
@@ -198,7 +200,7 @@ export default function OrderDetailModal({
             {(order.pago !== "Efectivo" || (order.proofs?.length ?? 0) > 0) && (() => {
               // Every proof sent stays (deposit, rest, a new one after a rejected one...). One sent by mistake can be
               // taken back while nobody has approved it; a new one goes through the validator
-              const sent = order.proofs?.length ? order.proofs : order.voucher ? [{ image: order.voucher }] : []
+              const sent = order.proofs?.length ? order.proofs : order.voucher ? [{ image: order.voucher, index: 0 }] : []
               const open = !["Cancelado", "Entregado"].includes(order.status)
               const canRemove = open && !["Abonado", "Pagado"].includes(String(order.paymentStatus))
               const canAdd = open && order.paymentStatus !== "Pagado" && sent.length < 5
@@ -224,9 +226,8 @@ export default function OrderDetailModal({
                     <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
                       {sent.map((proof, index) => (
                         <div key={index} className="relative overflow-hidden rounded-lg" style={{ border: `1px solid ${BORDER}`, background: dark ? "#1E1C18" : "#fff" }}>
-                          <a href={proof.image} target="_blank" rel="noreferrer" className="block">
-                            <img src={proof.image} alt={`Comprobante ${index + 1}`} className="h-24 w-full object-cover" />
-                          </a>
+                          {/* Its image is fetched when shown (the list doesn't bring it); a click shows it big */}
+                          <ProofImage src={proofSrc(order, proof, index)} alt={`Comprobante ${index + 1}`} className="h-24 w-full object-cover" />
                           <div className="px-2 py-1 text-[10px] leading-tight" style={{ color: MUTED }}>
                             {proof.reference ? <span className="block truncate">Ref. {proof.reference}</span> : null}
                             {proof.amount ? <span className="block">{fmt(proof.amount)}</span> : null}

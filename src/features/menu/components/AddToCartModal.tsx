@@ -203,7 +203,12 @@ export default function AddToCartModal({
     // One history step for this page (StrictMode runs effects twice: don't add a second one)
     if (!window.history.state?.productPage) window.history.pushState({ productPage: true }, "")
     const onPop = () => { if (!window.history.state?.productPage) closeRef.current() }
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && !zoomOpenRef.current) close() }
+    // Escape closes the small window on top first (a drink's picture, an addition), then the product
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return
+      if (zoomOpenRef.current) setInfoAddition(null)
+      else close()
+    }
     window.addEventListener("popstate", onPop)
     window.addEventListener("keydown", onKey)
     return () => {
@@ -212,8 +217,10 @@ export default function AddToCartModal({
       window.removeEventListener("keydown", onKey)
     }
   }, [])
+  // Addition whose picture and description are shown in a small window (null = none)
+  const [infoAddition, setInfoAddition] = useState<string | null>(null)
   const zoomOpenRef = useRef(false)
-  zoomOpenRef.current = !!zoomBeverage
+  zoomOpenRef.current = !!zoomBeverage || !!infoAddition
   const additionsCount = availableAdditions.reduce((total, item) => total + (addQtys[item.name] || 0), 0)
   const PAGE = dark ? "#151310" : "#F6EFDF"
   const SOFT = dark ? "rgba(244,238,220,0.04)" : "#fff"
@@ -571,7 +578,16 @@ export default function AddToCartModal({
                         style={{ border: `1.5px solid ${q ? C.mustard : BORDER}`, background: q ? `${C.mustard}12` : SOFT, opacity: soldOut ? 0.6 : 1 }}
                       >
                         <div className="flex min-w-0 flex-1 flex-col">
-                          <span className="truncate text-sm font-semibold leading-tight" style={{ color: TEXT }} title={a.name}>{a.name}</span>
+                          {/* Tap the name: its picture and description in a small window */}
+                          <button
+                            type="button"
+                            onClick={() => setInfoAddition(a.name)}
+                            aria-label={`Ver foto y descripción de ${a.name}`}
+                            className="line-clamp-2 cursor-pointer text-left text-sm font-semibold leading-tight underline-offset-2 hover:underline"
+                            style={{ color: TEXT }}
+                          >
+                            {a.name}
+                          </button>
                           <span className="text-xs font-bold leading-tight" style={{ color: C.mustard }}>
                             +{fmt(a.price)}
                             {soldOut ? (
@@ -708,6 +724,65 @@ export default function AddToCartModal({
         <div className="px-4 py-2.5">{actions}</div>
       </div>
 
+      {infoAddition && (() => {
+        const a = availableAdditions.find((x) => x.name === infoAddition)
+        if (!a) return null
+        const extra = MENU_EXTRAS.find((x) => normalizeName(x.name) === normalizeName(a.name))
+        const q = addQtys[a.name] || 0
+        const soldOut = a.stock != null && a.stock <= 0
+        return (
+          <div
+            className="fixed inset-0 z-[60] flex items-center justify-center p-4"
+            style={{ background: "rgba(15,12,10,0.6)" }}
+            onClick={(event) => { if (event.target === event.currentTarget) setInfoAddition(null) }}
+            role="dialog"
+            aria-modal="true"
+            aria-label={a.name}
+          >
+            <div className="w-full max-w-sm overflow-hidden rounded-3xl shadow-[0_30px_80px_-30px_rgba(0,0,0,0.6)]" style={{ background: CARD }}>
+              <div className="relative flex h-48 items-center justify-center overflow-hidden" style={{ background: dark ? "#1E1C18" : "#2A2420" }}>
+                {extra?.img ? (
+                  <img src={extra.img} alt={a.name} className="h-full w-full object-cover" />
+                ) : (
+                  <span className="text-5xl" aria-hidden="true">🍔</span>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setInfoAddition(null)}
+                  aria-label="Cerrar"
+                  className="absolute right-3 top-3 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full"
+                  style={{ background: "rgba(255,255,255,0.92)", color: "#1A1714" }}
+                >
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
+                </button>
+              </div>
+              <div className="px-5 pb-5 pt-4">
+                <div className="flex items-baseline justify-between gap-3">
+                  <h3 className="text-lg font-bold leading-tight" style={{ color: TEXT }}>{a.name}</h3>
+                  <span className="flex-shrink-0 text-base font-bold" style={{ color: C.mustard }}>+{fmt(a.price)}</span>
+                </div>
+                <p className="mt-1.5 text-sm" style={{ color: MUTED }}>{extra?.desc || "Adición para tu producto."}</p>
+                {soldOut ? (
+                  <p className="mt-2 text-xs font-semibold" style={{ color: C.red }}>Agotada por ahora</p>
+                ) : a.stock != null && a.stock <= 10 ? (
+                  <p className="mt-2 text-xs font-semibold" style={{ color: MUTED }}>Quedan {a.stock}</p>
+                ) : null}
+                <div className="mt-4 flex items-center justify-between gap-3">
+                  <QtyStepper value={q} onChange={(n) => setAdd(a.name, n)} max={addMax(a)} disabledPlus={soldOut} label={a.name} color={C.mustard} text={TEXT} />
+                  <button
+                    type="button"
+                    onClick={() => setInfoAddition(null)}
+                    className="cursor-pointer rounded-full px-5 py-2 text-sm font-bold"
+                    style={{ background: C.mustard, color: "#fff" }}
+                  >
+                    Listo
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )
+      })()}
       {zoomBeverage && (
         <div
           className="fixed inset-0 z-[80] flex cursor-zoom-out items-center justify-center p-6"

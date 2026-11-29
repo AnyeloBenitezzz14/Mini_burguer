@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from "react"
 import { MOD_CFG, PRODUCTION_STATUSES, QUICK_FILTERS, TABLE_FILTERS } from "@/features/admin/config/modules"
-import { isNaturalSupplier, isProductionEditLocked, isReturnedLoss, isSupplyProductRow, parsePurchaseLines, isSuperAdminRow, supplierDocument, syncIdIndex } from "@/features/admin/utils/rows"
+import { isNaturalSupplier, isPedidoProduction, isProductionEditLocked, isReturnedLoss, isSupplyProductRow, parsePurchaseLines, isSuperAdminRow, supplierDocument, syncIdIndex } from "@/features/admin/utils/rows"
 import { isSodaName, sodaImage } from "@/features/menu/data/products"
 import { visiblePaginationPages } from "@/features/menu/utils/pagination"
 import { loadOrders } from "@/features/orders/services/orders.service"
@@ -66,9 +66,13 @@ export default function GenericTable(adminState: AdminPanelState): ReactNode {
   const searchInputRef = useRef<HTMLInputElement>(null)
   const isProducto = section === "producto"
 
-  // Do not steal focus from an open form when its controlled fields update.
+  // Do not steal focus from an open form when its controlled fields update, nor from any field being typed in
+  // (e.g. the annulment reason: its dialog isn't a form, and the page recount used to pull the cursor here)
   useEffect(() => {
-    if (modal.mode === null && searchInputRef.current) {
+    const active = document.activeElement
+    const typingElsewhere =
+      active instanceof HTMLElement && active !== searchInputRef.current && active.matches("input, textarea, select, [contenteditable='true']")
+    if (modal.mode === null && searchInputRef.current && !typingElsewhere) {
       const currentValue = searchInputRef.current.value
       searchInputRef.current.focus()
       searchInputRef.current.value = currentValue
@@ -237,6 +241,8 @@ export default function GenericTable(adminState: AdminPanelState): ReactNode {
     if (section === "producto" && rowCellIndex === 2 && !(Number(cell) > 0)) {
       return "Sin precio"
     }
+    // A neighbourhood with no rate: its clients can't order delivery until it has one
+    if (section === "domicilios" && rowCellIndex === 3 && cell === "") return "Sin tarifa · por confirmar"
     // Money columns as $13.000: product price, purchase total, delivery cost
     if (
       cell !== "" && Number.isFinite(Number(cell)) &&
@@ -390,9 +396,6 @@ export default function GenericTable(adminState: AdminPanelState): ReactNode {
       section,
       rows[section]?.[rowIndex],
     )
-    const canShowProductionDelete =
-      section !== "produccion" ||
-      String(rows.produccion?.[rowIndex]?.[8] ?? "Recibido") === "Recibido"
     const isPrincipalAdmin = isSuperAdminRow(
       section,
       rows[section]?.[rowIndex],
@@ -488,8 +491,8 @@ export default function GenericTable(adminState: AdminPanelState): ReactNode {
         !(section === "perdidas" && isReturnedLoss(rows.perdidas?.[rowIndex])) &&
         // An annulled purchase is history: not editable (its stock was already taken back)
         !(section === "compras" && !isStatusActive(rows.compras?.[rowIndex]?.[5])) &&
-        // Once the kitchen has it, the order's products can't change
-        !(section === "pedidos" && !["Por confirmar", "Pendiente", "Recibido"].includes(String(orderRow?.[7] ?? ""))) &&
+        // Only while «Recibido» (before it's confirmed and sent to production) the order's products can change
+        !(section === "pedidos" && (!["Por confirmar", "Pendiente", "Recibido"].includes(String(orderRow?.[7] ?? "")) || ["Autorizada", "Enviada a producción"].includes(String(orderRow?.[9] ?? "")))) &&
         // Editable until it goes «En cocina»
         !(section === "produccion" && isProductionEditLocked(rows.produccion?.[rowIndex])) ? (
           <button
@@ -502,7 +505,8 @@ export default function GenericTable(adminState: AdminPanelState): ReactNode {
           >
             {Ico.edit}
           </button>
-        ) : (
+        ) : section === "pedidos" || (section === "produccion" && isPedidoProduction(rows.produccion?.[rowIndex])) ? null : (
+          // An order (or its production order) that can't be edited anymore shows no edit button at all
           disabledAction("Editar", Ico.edit)
         )}
         {section === "perdidas" && (() => {
@@ -577,11 +581,11 @@ export default function GenericTable(adminState: AdminPanelState): ReactNode {
         {cfg.statusIndex !== undefined ? (
           section === "producto" ? (
             canDo(section, "ELIMINAR") ? deleteButton : disabledAction("Eliminar", Ico.trash)
-          ) : ["ventas", "compras", "devoluciones"].includes(section) ? null : (
+          ) : // Production orders aren't deleted (no button at all)
+            ["ventas", "compras", "devoluciones", "produccion"].includes(section) ? null : (
             canDo(section, "ELIMINAR") &&
             !isPrincipalAdmin &&
-            !noDelete &&
-            canShowProductionDelete
+            !noDelete
               ? deleteButton
               : disabledAction("Eliminar", Ico.trash)
           )

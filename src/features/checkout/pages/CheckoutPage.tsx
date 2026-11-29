@@ -15,7 +15,7 @@ import { addCartItem, cartTotal, itemTotal } from "@/features/checkout/utils/car
 import AddToCartModal from "@/features/menu/components/AddToCartModal"
 import ProductCatalog from "@/features/menu/components/ProductCatalog"
 import VoucherInput from "@/features/orders/components/VoucherInput"
-import { APPROVAL_MIN, depositOf } from "@/features/orders/utils/orders"
+import { APPROVAL_MIN, depositOf, needsDeposit } from "@/features/orders/utils/orders"
 import AddressLines from "@/shared/components/AddressLines"
 import DeliveryAddressSummary from "@/shared/components/DeliveryAddressSummary"
 import FieldError from "@/shared/components/FieldError"
@@ -25,7 +25,7 @@ import { api } from "@/shared/services/api"
 import { geocodeAddress } from "@/shared/services/geocoding"
 import { C } from "@/shared/styles/theme"
 import type { CartItem, DeliveryEstimate, DeliveryInfo, DeliveryNeighborhood, Product, User } from "@/shared/types"
-import { EMPTY_CHECKOUT_ADDRESS_PARTS, SHOP_LOCATION, STREET_TYPES, addressPartsFromAddress, composeDeliveryAddress, composeStreetAddress, distanceKm, isKnownBelloNeighborhood } from "@/shared/utils/address"
+import { EMPTY_CHECKOUT_ADDRESS_PARTS, SHOP_LOCATION, STREET_TYPES, addressPartsFromAddress, composeDeliveryAddress, composeStreetAddress, distanceKm } from "@/shared/utils/address"
 import type { CheckoutAddressParts } from "@/shared/utils/address"
 import { fmt, formatDuration } from "@/shared/utils/format"
 import { appAlert } from "@/shared/components/AppDialog"
@@ -284,7 +284,7 @@ export default function CheckoutPage({
     if (
       isDelivery &&
       (geocodedOutsideBello ||
-        ((!selectedNeighborhood || !isKnownBelloNeighborhood(selectedNeighborhood.nombre)) &&
+        (!selectedNeighborhood &&
           !geocodedInsideBello))
     ) {
       setDeliveryEstimate({
@@ -489,6 +489,8 @@ export default function CheckoutPage({
       if (!delivForm.direccion.trim() || !addressPartsValid) r.push("Completa la dirección de entrega (tipo de vía, número y placa) para saber a dónde llevarlo.")
       if (!selectedNeighborhood && !geocodedInsideBello) r.push("Elige tu barrio: con él calculamos el costo y el tiempo del domicilio.")
       else if (deliveryEstimate.status === "error") r.push("No pudimos calcular el costo del domicilio: toca «Reintentar» en el resumen del pedido.")
+      // Estimate ready without a cost: the neighbourhood has no rate yet (waiting won't fix it)
+      else if (deliveryEstimate.status === "ready" && !neighborhoodsLoading && displayedDeliveryCost === null) r.push("Todavía no tenemos la tarifa de domicilio para tu barrio: el costo está por confirmar. Escríbenos por WhatsApp o elige recoger en el local.")
       else if (neighborhoodsLoading || !deliveryCostConfigured) r.push("Aún estamos calculando el costo del domicilio. Espera unos segundos y vuelve a intentarlo.")
     }
     if (deposit && !needsVoucher)
@@ -587,8 +589,8 @@ export default function CheckoutPage({
     deliveryEstimate.status === "ready"
   )
   const orderTotal = subtotal + (displayedDeliveryCost ?? 0)
-  // $150.000 or more: 50% in advance by transfer (cash isn't accepted), the rest when it arrives
-  const deposit = orderTotal >= APPROVAL_MIN
+  // $150.000 or more for delivery: 50% in advance by transfer (cash isn't accepted), the rest when it arrives
+  const deposit = needsDeposit(orderTotal, isDelivery ? "Domicilio" : "Para recoger")
   const depositAmount = depositOf(orderTotal)
   // Mixed (only with a transfer method): what goes by transfer now; the rest is cash on delivery
   const isMixed = mixed && needsVoucher
@@ -602,14 +604,14 @@ export default function CheckoutPage({
     !neighborhoodsLoading &&
     (geocodedOutsideBello ||
       (geo.status === "ok" && !geocodedInsideBello) ||
-      ((!selectedNeighborhood || !isKnownBelloNeighborhood(selectedNeighborhood.nombre)) &&
+      (!selectedNeighborhood &&
         !geocodedInsideBello &&
         (geo.status === "notfound" || geo.status === "error")))
   const canShowDeliveryEstimate =
     !isDelivery ||
     (!neighborhoodOutOfRange &&
       (geocodedInsideBello ||
-        (!!selectedNeighborhood && isKnownBelloNeighborhood(selectedNeighborhood.nombre))))
+        !!selectedNeighborhood))
   const deliveryTimeParts = [
     deliveryEstimate.components?.dispatchWaitMinutes,
     deliveryEstimate.components?.travelMinutes,
@@ -809,7 +811,7 @@ export default function CheckoutPage({
               <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed" style={{ color: MUTED }}>
                 {delivForm.pago !== "Efectivo"
                   ? "Recibimos tu comprobante. El pedido queda pendiente de verificación; cuando se apruebe, se enviará a producción."
-                  : placedTotal >= APPROVAL_MIN
+                  : needsDeposit(placedTotal, deliveryMethod === "domicilio" ? "Domicilio" : "Para recoger")
                     ? "Por su valor, tu pedido quedó pendiente de confirmación por El Parche (abono del 50%)."
                     : "Recibimos tu pedido y pronto empezaremos a prepararlo."}{" "}
                 Puedes seguir su estado en &quot;Mis pedidos&quot;.
@@ -1477,8 +1479,7 @@ export default function CheckoutPage({
                           : undefined}
                       />
                       {!neighborhoodOutOfRange &&
-                        selectedNeighborhood &&
-                        (isKnownBelloNeighborhood(selectedNeighborhood.nombre) || geocodedInsideBello) && (
+                        selectedNeighborhood && (
                         <p
                           className="mt-2 rounded-lg px-3 py-2 text-xs font-semibold"
                           style={{ background: `${C.mustard}12`, color: C.mustard }}
@@ -2101,7 +2102,7 @@ export default function CheckoutPage({
               )}
               {isDelivery && canShowDeliveryEstimate && deliveryEstimate.status === "ready" && displayedDeliveryCost === null && (
                 <p className="text-xs" style={{ color: C.red }} role="status">
-                  No se pudo calcular el costo sin una distancia válida. Revisa la dirección para continuar.
+                  Todavía no tenemos la tarifa de domicilio para tu barrio: el costo está por confirmar. Escríbenos por WhatsApp o elige recoger en el local.
                 </p>
               )}
               {isDelivery && canShowDeliveryEstimate && deliveryEstimateError && (

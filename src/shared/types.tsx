@@ -9,6 +9,8 @@ export type User = {
   name: string
   email: string
   role: "admin" | "user"
+  // Role names from the backend (e.g. DOMICILIARIO: collects cash on delivery)
+  roles?: string[]
   cedula?: string
   docType?: string
   phone?: string
@@ -103,10 +105,12 @@ export type Order = DeliveryInfo & {
   deposit?: number
   // Mixed payment: `deposit` by transfer and the rest in cash on delivery
   mixed?: boolean
-  // Every payment proof the client sent (the last one is `voucher`), with what the validator checked
-  vouchers?: string[]
-  // doubtful: the app found no transfer data in the image and the client sent it anyway
-  proofs?: { image: string; reference?: string; amount?: number; uploadedAt?: string; doubtful?: boolean }[]
+  // The client sent a payment proof (the lists don't bring its image: `voucher` is only there for one order)
+  hasVoucher?: boolean
+  // Every payment proof the client sent (the last one is `voucher`), with what the validator checked. image: only
+  // when this order was fetched alone; else it's fetched by its position (index). doubtful: the app found no transfer
+  // data in the image and the client sent it anyway
+  proofs?: { image?: string; index?: number; hash?: string; reference?: string; amount?: number; uploadedAt?: string; doubtful?: boolean }[]
   paymentRejectionReason?: string
   productionAuthorized?: boolean
   productionRecords?: (string | number)[][]

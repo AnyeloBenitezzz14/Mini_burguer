@@ -3,13 +3,14 @@ import { MOD_CFG, NATURAL_SUPPLIER_KEYS, NATURAL_SUPPLIER_VIEW_KEYS, nextPayment
 import { DB_SYNC } from "@/features/admin/services/sync.service"
 import { derivePedidoPayment, isActiveStatus, isSupplyProductRow, isCounterClientRow, isNaturalSupplier, isReturnedLoss, isStaffRole, parseMainSupplies, parsePurchaseLines, saleTypeOf, supplierDocument } from "@/features/admin/utils/rows"
 import { ADDITION_PRODUCT, SAUCES, SODA_PRODUCT, SODA_RE, currentCategory, isSodaName, isStockedExtra, sodaImage } from "@/features/menu/data/products"
-import { loadOrders } from "@/features/orders/services/orders.service"
+import { loadOrders, proofSrc } from "@/features/orders/services/orders.service"
 import { APPROVAL_MIN, ORDER_STEPS, isSplitModality, isTransferPaymentMethod, panelPaymentLabel } from "@/features/orders/utils/orders"
 import FieldError from "@/shared/components/FieldError"
 import UserHistory from "@/features/admin/components/UserHistory"
 import SuggestInput from "@/features/admin/components/SuggestInput"
 import { Ico } from "@/shared/components/icons"
 import ZoomableImage from "@/shared/components/ZoomableImage"
+import ProofImage from "@/features/orders/components/ProofImage"
 // A payment proof, zoomed: as big as the screen allows, so its reference and amount can be read
 const PROOF_ZOOM = "h-[90vh] w-[94vw] object-contain"
 import { FIRST_DAY, MAX_PRICE } from "@/shared/constants"
@@ -34,6 +35,14 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
     RolesPermMatrix,
     anulled,
     approveOrderForProduction,
+    isCourier,
+    isHomeDelivery,
+    collectedAtDoor,
+    amountDue,
+    courierCash,
+    setCourierCash,
+    deliverOrder,
+    markPaidAtShop,
     canDo,
     clientFormError,
     closeModal,
@@ -51,6 +60,7 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
     getAutoTechVersion,
     getAvailableInsumos,
     getAvailableProductos,
+    productBlock,
     getCurrentDateTimeParts,
     getNonconformingItemUnit,
     getNonconformingItems,
@@ -842,7 +852,14 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
     ? dataFields.filter((field) => ["5", "6", "7", "8"].includes(field.key))
     : []
   const rowOffset = cfg.autoId ? 1 : 0
-  const availableProductos = isPedido ? getAvailableProductos() : []
+  // A new order shows every product: the ones that can't be ordered now go last, with a red ribbon saying why
+  const availableProductos = isPedido
+    ? [...new Set((rows.producto || []).map((row) => String(row[0] ?? "").trim()).filter(Boolean))].sort(
+        (a, b) =>
+          Number(!!productBlock(rows.producto?.find((p) => p[0] === a))) - Number(!!productBlock(rows.producto?.find((p) => p[0] === b))) ||
+          a.localeCompare(b),
+      )
+    : []
   const availableProductionProducts = isProduction
     ? getAvailableProductos()
     : []
@@ -894,13 +911,13 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
     <div className={"flex min-w-0 flex-col gap-2 sm:col-span-2 lg:order-5"}>
       {isView ? (
         paymentProofDraft ? (
-          <ZoomableImage src={paymentProofDraft} alt="Comprobante de pago" className="max-h-64 w-full rounded-xl object-contain" />
+          <ProofImage src={paymentProofDraft} alt="Comprobante de pago" className="max-h-64 w-full rounded-xl object-contain" />
         ) : (
           <div className="rounded-xl px-4 py-6 text-center text-xs" style={{ background: t.input, color: t.muted }}>El cliente todavía no ha subido un comprobante.</div>
         )
       ) : (
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border-2 border-dashed px-3 py-2" style={{ borderColor: t.inputB }}>
-          {paymentProofDraft && <ZoomableImage src={paymentProofDraft} alt="Comprobante de pago" className="h-16 w-20 flex-shrink-0 rounded-lg object-cover" zoomClassName={PROOF_ZOOM} />}
+          {paymentProofDraft && <ProofImage src={paymentProofDraft} alt="Comprobante de pago" className="h-16 w-20 flex-shrink-0 rounded-lg object-cover" zoomClassName={PROOF_ZOOM} />}
           <button type="button" onClick={() => document.getElementById("payment-proof-input")?.click()} className="cursor-pointer text-xs font-semibold" style={{ color: C.mustard }}>{paymentProofDraft ? "Cambiar comprobante" : "Subir comprobante de pago (imagen o PDF)"}</button>
           <input id="payment-proof-input" type="file" accept="image/png,image/jpeg,image/webp,application/pdf" className="hidden" onChange={(event) => {
             const file = event.target.files?.[0]
@@ -2676,9 +2693,15 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
                   <>
                     {/* An order: products on the left; client, payment and notes on the right (fits without scrolling) */}
                     <div className="flex min-w-0 flex-col gap-3">{formDataFields.filter((f) => f.key === "1").map(renderField)}</div>
-                    <div className="order-first grid min-w-0 content-start gap-x-3 gap-y-2.5 sm:grid-cols-2 lg:order-none">
-                      {formDataFields.filter((f) => f.key !== "1").map(renderField)}
-                      {pedidoProof}
+                    <div className="order-first flex min-w-0 flex-col gap-2.5 lg:order-none">
+                      <div className="grid min-w-0 content-start gap-x-3 gap-y-2.5 sm:grid-cols-2">
+                        {formDataFields.filter((f) => f.key !== "1" && f.key !== "11").map(renderField)}
+                        {pedidoProof}
+                      </div>
+                      {/* The comment takes what's left of the column: a big box to write in instead of empty space */}
+                      <div className="flex min-h-0 flex-col lg:flex-1 [&>div]:flex [&>div]:flex-1 [&>div]:flex-col [&_textarea]:min-h-[5.5rem] [&_textarea]:flex-1">
+                        {formDataFields.filter((f) => f.key === "11").map(renderField)}
+                      </div>
                     </div>
                   </>
                 ) : sheetBeside ? (
@@ -3160,10 +3183,11 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
               if (isPurchase && f.key === "6") {
                 const supplier = String(formData["0"] ?? "")
                 const allowed = purchaseSupplies(supplier)
-                // Empty search: the supplier's categories; typing: every active insumo (theirs first)
+                // Empty search: the supplier's categories; typing: every active insumo (theirs first) and every finished
+                // product bought ready (drinks like Hit, additions), even from a supplier that doesn't sell it yet
                 const searchPool = (q: string) =>
                   q
-                    ? [...new Set([...allowed, ...(rows.insumos || []).filter((i) => isActiveStatus(i[12])).map((i) => String(i[0]))])]
+                    ? [...new Set([...allowed, ...(rows.insumos || []).filter((i) => isActiveStatus(i[12])).map((i) => String(i[0])), ...sodaOptions])]
                         .filter((name) => normalizeName(name).includes(q))
                     : allowed
                 const categories = supplierCategories(supplier)
@@ -4778,8 +4802,9 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
                       </button>
                     </div>
                   ) : isPedido && f.key === "1" && !isView ? (
-                    <div className="flex flex-col gap-3 lg:h-[max(19rem,calc(100dvh-24rem))] lg:flex-auto">
-                      <div className={`flex flex-col rounded-xl p-3 lg:flex-1 ${pedidoOrderLines.length ? "lg:min-h-[9rem]" : "lg:min-h-[15rem]"}`} style={{ background: t.cardAlt, border: `1px solid ${t.border}` }}>
+                    <div className="flex flex-col gap-3 lg:h-[max(19rem,calc(100dvh-19.5rem))] lg:flex-auto">
+                      {/* Always at least one whole row of cards (photo, name and price), never cut in half */}
+                      <div className={`flex flex-col rounded-xl p-3 lg:flex-1 ${pedidoOrderLines.length ? "lg:min-h-[13.5rem]" : "lg:min-h-[15rem]"}`} style={{ background: t.cardAlt, border: `1px solid ${t.border}` }}>
                         {/* Category and a search that narrow the cards; a click on a card adds 1 to the order */}
                         <div className="mb-3 grid max-w-xl gap-2 sm:grid-cols-[150px_minmax(0,1fr)]">
                           <select
@@ -4818,12 +4843,14 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
                               const inOrder = pedidoOrderLines
                                 .filter((line) => line.product === product && !line.parentId)
                                 .reduce((sum, line) => sum + line.quantity, 0)
+                              const blocked = productBlock(productRow)
                               return (
                                 <button
                                   key={product}
                                   type="button"
+                                  disabled={!!blocked}
                                   onClick={() => {
-                                    if (!productRow) return
+                                    if (!productRow || blocked) return
                                     const id = `order-line-${Date.now()}-${pedidoOrderLines.length}`
                                     const line: AdminOrderLine = {
                                       id,
@@ -4836,11 +4863,19 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
                                     // A meal is ready to take its additions right away
                                     setPedidoAdditionsFor(isMeal(line.category, line.product) ? id : "")
                                   }}
-                                  className="group relative flex min-w-0 cursor-pointer flex-col overflow-hidden rounded-xl text-left transition-transform active:scale-[0.97]"
+                                  className={`admin-card-button group relative flex min-w-0 flex-col overflow-hidden rounded-xl text-left ${blocked ? "cursor-not-allowed" : "cursor-pointer transition-transform active:scale-[0.97]"}`}
                                   style={{ background: t.card, border: `1.5px solid ${inOrder ? C.mustard : t.border}` }}
-                                  title={`Agregar ${product}`}
+                                  title={blocked ? `${product}: ${blocked.toLowerCase()}, no se puede agregar` : `Agregar ${product}`}
                                 >
-                                  <span className="block aspect-[4/3] w-full overflow-hidden" style={{ background: t.input }}>
+                                  {blocked && (
+                                    <span
+                                      className="pointer-events-none absolute -left-9 top-4 z-10 w-36 -rotate-45 py-1 text-center text-[10px] font-black uppercase tracking-wide text-white shadow-md"
+                                      style={{ background: "#dc2626" }}
+                                    >
+                                      {blocked}
+                                    </span>
+                                  )}
+                                  <span className={`block aspect-[2/1] w-full overflow-hidden ${blocked ? "opacity-45 grayscale" : ""}`} style={{ background: t.input }}>
                                     {photo ? (
                                       <img src={photo} alt="" loading="lazy" className="h-full w-full object-cover transition-transform group-hover:scale-105" />
                                     ) : (
@@ -4869,9 +4904,9 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
                         )}
                       </div>
                       {!pedidoOrderLines.length ? (
-                        <div className="rounded-xl px-3 py-4 text-center text-xs" style={{ background: t.input, color: t.muted }}>
-                          Agrega al menos un producto al pedido.
-                        </div>
+                        <p className="px-1 text-center text-xs" style={{ color: t.muted }}>
+                          Toca un producto del catálogo para agregarlo al pedido.
+                        </p>
                       ) : (
                         <div className="rounded-xl px-3 lg:max-h-[55%] lg:flex-none lg:overflow-y-auto" style={{ background: t.input, scrollbarWidth: "thin" }}>
                           {(() => {
@@ -6065,7 +6100,7 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
             )
           })()}
           {isView && isPedido && row && (
-            <div className="grid min-w-0 gap-3 sm:col-span-2 md:grid-flow-row-dense md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+            <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 sm:col-span-2 md:grid-flow-row-dense md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
               {(() => {
                 const badge = (text: string, ok: boolean, warn = false) => (
                   <span
@@ -6103,21 +6138,77 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
                 const history = loadOrders().find((order) => order.id === String(row[0]))?.history ?? []
                 return (
                   <>
-                    <div className="flex flex-wrap items-center gap-3 rounded-2xl px-4 py-3 md:col-span-2" style={{ background: t.cardAlt }}>
-                      <span className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl" style={{ background: `${C.mustard}14`, color: C.mustard }}>
-                        {Ico.orders}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <div className="break-words text-base font-semibold" style={{ color: t.text }}>{String(row[0])}</div>
-                        <div className="break-words text-xs" style={{ color: t.muted }}>{String(row[1] || "Sin cliente")}</div>
+                    <div className="rounded-2xl px-4 py-3 md:col-span-2" style={{ background: t.cardAlt }}>
+                      <div className="flex flex-wrap items-center gap-3">
+                        <span className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl" style={{ background: `${C.mustard}14`, color: C.mustard }}>
+                          {Ico.orders}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                            <span className="break-words text-base font-semibold" style={{ color: t.text }}>{String(row[0])}</span>
+                            {badge(`Pago: ${panelPaymentLabel(String(row[8] || "Pendiente"))}`, String(row[8]) === "Pagado", String(row[8]) === "Rechazado")}
+                            {/* The client sent a proof the app didn't recognize as a transfer: seen before scrolling to it */}
+                            {loadOrders().find((order) => order.id === String(row[0]))?.proofs?.at(-1)?.doubtful &&
+                              badge("⚠ Comprobante dudoso", false, true)}
+                          </div>
+                          <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs" style={{ color: t.muted }}>
+                            <span className="font-semibold" style={{ color: t.text }}>{String(row[1] || "Sin cliente")}</span>
+                            {/* Modality isn't shown: it follows the type and payment method by itself */}
+                            {[String(row[3] ?? ""), String(row[4] ?? ""), row[9] ? `Producción ${String(row[9]).toLowerCase()}` : ""]
+                              .filter(Boolean)
+                              .map((part) => (
+                                <span key={part}>· {part}</span>
+                              ))}
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <div className="text-[11px]" style={{ color: t.muted }}>Total</div>
+                          <div className="text-xl font-semibold tabular-nums" style={{ color: C.mustard }}>{fmt(total)}</div>
+                        </div>
                       </div>
-                      <div className="flex flex-wrap gap-1.5">
-                        {badge(String(row[7] || "Recibido"), ["Entregado"].includes(String(row[7])), String(row[7]) === "Cancelado")}
-                        {badge(`Pago: ${panelPaymentLabel(String(row[8] || "Pendiente"))}`, String(row[8]) === "Pagado", String(row[8]) === "Rechazado")}
-                        {/* The client sent a proof the app didn't recognize as a transfer: seen before scrolling to it */}
-                        {loadOrders().find((order) => order.id === String(row[0]))?.proofs?.at(-1)?.doubtful &&
-                          badge("⚠ Comprobante dudoso", false, true)}
-                      </div>
+                      {/* Where the order is: the steps it went through, the current one, and the ones ahead */}
+                      {(() => {
+                        const current = String(row[7] || "Recibido")
+                        const steps = [...(current === "Por confirmar" ? ["Por confirmar"] : []), ...ORDER_STEPS]
+                        const at = steps.indexOf(current)
+                        if (current === "Cancelado")
+                          return (
+                            <div className="mt-3 rounded-xl px-3 py-2 text-center text-xs font-bold" style={{ background: `${C.red}12`, color: C.red }}>
+                              Pedido cancelado
+                            </div>
+                          )
+                        return (
+                          <ol className="mt-3 flex items-start" aria-label={`Estado del pedido: ${current}`}>
+                            {steps.map((step, index) => {
+                              const done = index < at
+                              const now = index === at
+                              const color = done || now ? (current === "Entregado" ? "#2E7D60" : C.mustard) : t.border
+                              return (
+                                <li key={step} className="relative flex min-w-0 flex-1 flex-col items-center gap-1">
+                                  {index > 0 && (
+                                    <span aria-hidden="true" className="absolute right-1/2 top-[9px] h-0.5 w-full -translate-x-[10px]" style={{ background: index <= at ? color : t.border }} />
+                                  )}
+                                  <span
+                                    className="relative z-[1] flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-bold"
+                                    style={{
+                                      background: done || now ? color : t.card,
+                                      color: done || now ? "#fff" : t.muted,
+                                      border: `2px solid ${color}`,
+                                      boxShadow: now ? `0 0 0 4px ${color}26` : undefined,
+                                    }}
+                                  >
+                                    {done || (now && current === "Entregado") ? "✓" : index + 1}
+                                  </span>
+                                  {/* On a phone only the current step keeps its name (five would collide) */}
+                                  <span className={`truncate px-0.5 text-center text-[11px] ${now ? "" : "hidden sm:block"}`} style={{ color: now ? t.text : t.muted, fontWeight: now ? 700 : 500 }}>
+                                    {step}
+                                  </span>
+                                </li>
+                              )
+                            })}
+                          </ol>
+                        )
+                      })()}
                     </div>
                     {(() => {
                       const request = loadOrders().find((order) => order.id === String(row[0]))?.returnRequest
@@ -6131,19 +6222,14 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
                         </div>
                       ) : null
                     })()}
-                    {/* Modality isn't shown: it follows the type and payment method by itself */}
-                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:col-start-1">
-                      {info("Tipo de pedido", String(row[3] ?? ""))}
-                      {info("Método de pago", String(row[4] ?? ""))}
-                      {info("Producción", String(row[9] ?? ""))}
-                    </div>
+                    <div className="flex min-w-0 flex-col gap-3">
                     {(() => {
                       // Who receives it: may be someone other than the account that ordered
                       const o = loadOrders().find((order) => order.id === String(row[0]))
                       if (!o || !(o.nombre || o.telefono || o.direccion)) return null
                       const other = !!o.nombre && o.nombre.trim().toLowerCase() !== String(row[1] ?? "").trim().toLowerCase()
                       return (
-                        <div className="rounded-2xl px-4 py-3 md:col-start-1" style={{ border: `1px solid ${t.border}` }}>
+                        <div className="rounded-2xl px-4 py-3" style={{ border: `1px solid ${t.border}` }}>
                           <div className="flex flex-wrap items-center gap-2">
                             {title("Recibe el pedido")}
                             {other && (
@@ -6152,17 +6238,22 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
                               </span>
                             )}
                           </div>
-                          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                            {info("Nombre", o.nombre || "")}
-                            {info("Teléfono", o.telefono || "")}
-                            {o.tipoEntrega === "domicilio"
-                              ? info("Dirección", [o.direccion, o.barrio].filter(Boolean).join(" · "))
-                              : info("Entrega", "Recoge en el local")}
+                          <div className="grid gap-x-4 gap-y-1.5 text-sm sm:grid-cols-[auto_minmax(0,1fr)]">
+                            {[
+                              [Ico.user, o.nombre || "—"],
+                              [Ico.phone, o.telefono || "—"],
+                              [o.tipoEntrega === "domicilio" ? Ico.mapPin : Ico.orders, o.tipoEntrega === "domicilio" ? [o.direccion, o.barrio].filter(Boolean).join(" · ") || "—" : "Recoge en el local"],
+                            ].map(([icon, value], index) => (
+                              <div key={index} className={`flex min-w-0 items-start gap-2 ${index === 2 ? "sm:col-span-2" : ""}`}>
+                                <span className="mt-0.5 flex h-4 w-4 flex-shrink-0 items-center justify-center [&>svg]:h-4 [&>svg]:w-4" style={{ color: C.mustard }}>{icon}</span>
+                                <span className="min-w-0 break-words" style={{ color: t.text }}>{value}</span>
+                              </div>
+                            ))}
                           </div>
                         </div>
                       )
                     })()}
-                    <div className="rounded-2xl px-4 py-3 md:col-start-1 self-start" style={{ border: `1px solid ${t.border}` }}>
+                    <div className="rounded-2xl px-4 py-3" style={{ border: `1px solid ${t.border}` }}>
                       {title(`Productos (${groups.length})`)}
                       {groups.length ? (
                         <div className={`gap-x-6 ${groups.length > 4 ? "sm:columns-2" : ""}`}>
@@ -6240,8 +6331,29 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
                         <span className="text-lg font-semibold" style={{ color: C.mustard }}>{fmt(total)}</span>
                       </div>
                     </div>
+                    {(comment || productionOrders.length > 0) && (
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        {comment && (
+                          <div className={`rounded-2xl px-4 py-3 ${productionOrders.length ? "" : "sm:col-span-2"}`} style={{ border: `1px solid ${t.border}` }}>
+                            {title("Especificaciones")}
+                            <p className="whitespace-pre-line text-sm [overflow-wrap:anywhere]" style={{ color: t.text }}>{comment}</p>
+                          </div>
+                        )}
+                        {productionOrders.length > 0 && (
+                          <div className={`rounded-2xl px-4 py-3 ${comment ? "" : "sm:col-span-2"}`} style={{ border: `1px solid ${t.border}` }}>
+                            {title("Orden de producción")}
+                            {productionOrders.map((order) => (
+                              <div key={String(order[0])} className="flex items-center justify-between gap-2 text-sm">
+                                <span style={{ color: t.text }}>{String(order[0])}</span>
+                                {badge(String(order[8] || "Recibido"), ["En camino", "Entregado"].includes(String(order[8])), String(order[8]) === "Producto no conforme")}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
                     {history.length > 0 && (
-                      <div className="rounded-2xl px-4 py-3 md:col-start-1 self-start" style={{ border: `1px solid ${t.border}` }}>
+                      <div className="rounded-2xl px-4 py-3 " style={{ border: `1px solid ${t.border}` }}>
                         {title("Historial")}
                         <ol className="relative ml-1.5 border-l pl-4" style={{ borderColor: t.border }}>
                           {[...history].reverse().map((entry, i) => (
@@ -6261,43 +6373,206 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
                         </ol>
                       </div>
                     )}
-                    {(comment || productionOrders.length > 0) && (
-                      <div className="grid content-start gap-3 md:col-start-1 self-start">
-                        {comment && (
-                          <div className="rounded-2xl px-4 py-3" style={{ border: `1px solid ${t.border}` }}>
-                            {title("Especificaciones")}
-                            <p className="whitespace-pre-line text-sm [overflow-wrap:anywhere]" style={{ color: t.text }}>{comment}</p>
-                          </div>
-                        )}
-                        {productionOrders.length > 0 && (
-                          <div className="rounded-2xl px-4 py-3" style={{ border: `1px solid ${t.border}` }}>
-                            {title("Orden de producción")}
-                            {productionOrders.map((order) => (
-                              <div key={String(order[0])} className="flex items-center justify-between gap-2 text-sm">
-                                <span style={{ color: t.text }}>{String(order[0])}</span>
-                                {badge(String(order[8] || "Recibido"), ["En camino", "Entregado"].includes(String(order[8])), String(order[8]) === "Producto no conforme")}
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    )}
+                    </div>
                   </>
                 )
               })()}
-              {row && <div className="md:col-start-2 self-start">{paymentSummary(row)}</div>}
+              <div className="flex min-w-0 flex-col gap-3">
+              {row && paymentSummary(row)}
+              <div className="rounded-2xl px-4 py-3" style={{ border: `1px solid ${t.border}` }}>
+                <h4 className="mb-2 text-[10px] font-bold uppercase tracking-wider" style={{ color: C.mustard, fontFamily: "League Spartan, sans-serif" }}>Gestión del pedido</h4>
+                <div className="grid gap-2.5 sm:grid-cols-2">
+              {(() => {
+                const current = String(row?.[8] || "Pendiente")
+                // Cash on delivery to an address: «Pagado» is the courier's (or «Pagó en el local», below)
+                const natural = nextPaymentStatus(current, String(row?.[5] ?? ""))
+                const next = natural === "Pagado" && collectedAtDoor(row) && !isCourier ? null : natural
+                return (
+                  <label className="flex flex-col gap-1.5 text-xs font-semibold" style={{ color: t.text }}>
+                    Estado de pago
+                    <select
+                      value={current}
+                      disabled={!next}
+                      onChange={(event) => setOrderPayment(modal.idx!, event.target.value)}
+                      className="w-full cursor-pointer rounded-lg px-3 py-2 text-sm disabled:cursor-default"
+                      style={{
+                        background: current === "Pagado" ? "rgba(46,125,96,0.10)" : t.card,
+                        color: current === "Pagado" ? "#2E7D60" : t.text,
+                        border: `1px solid ${t.border}`,
+                      }}
+                    >
+                      {[current, ...(next ? [next] : [])].map((status) => (
+                        <option key={status} value={status}>{panelPaymentLabel(status)}</option>
+                      ))}
+                    </select>
+                  </label>
+                )
+              })()}
+              {row && (
+                <label className="flex flex-col gap-1.5 text-xs font-semibold" style={{ color: t.text }}>
+                  Estado del pedido
+                  <select
+                    value={String(row?.[7] ?? "")}
+                    onChange={(e) => setClientOrderStatus(modal.idx!, e.target.value)}
+                    className="w-full rounded-lg px-3 py-2 text-sm"
+                    style={{ background: t.card, color: t.text, border: `1px solid ${t.border}` }}
+                  >
+                    {(() => {
+                      // Every status is listed; the ones already passed show in grey and can't be chosen (it only
+                      // moves forward). Entregado and Cancelado are final.
+                      const flow = [...((Number(row?.[6]) || 0) >= APPROVAL_MIN ? ["Por confirmar"] : []), ...ORDER_STEPS]
+                      const current = String(row?.[7] ?? "")
+                      const at = flow.indexOf(current)
+                      const final = ["Entregado", "Cancelado"].includes(current)
+                      return [...new Set([current, ...flow, "Cancelado"])].filter(Boolean).map((status) => {
+                        const passed = status !== current && (final || (status !== "Cancelado" && flow.indexOf(status) < at))
+                        return (
+                          <option key={status} value={status} disabled={passed} style={passed ? { color: "#9a958c" } : undefined}>
+                            {status}
+                          </option>
+                        )
+                      })
+                    })()}
+                  </select>
+                </label>
+              )}
+                </div>
+                <p className="mt-1.5 text-[11px]" style={{ color: t.muted }}>
+                  {String(row?.[8]) === "Pagado"
+                    ? "Pagado: la venta ya quedó registrada."
+                    : collectedAtDoor(row) && !isCourier
+                      ? "Se paga al recibirlo: el domiciliario lo cobra y lo deja «Pagado» y «Entregado»."
+                      : "Los estados solo avanzan; al pasar el pago a «Pagado» se crea la venta."}
+                  {" "}Su orden de producción y su venta van en el mismo estado{loadOrders().some((order) => order.id === row?.[0]) ? ", y el cliente lo ve en su pedido" : ""}.
+                </p>
+                <div className="mt-2.5 flex flex-col gap-2 empty:hidden">
+              {/* The courier hands it over and gets paid (same route as the mobile app) */}
+              {row && isCourier && isHomeDelivery(row) && String(row[7]) === "En camino" && (() => {
+                const due = amountDue(row)
+                return (
+                  <div className="rounded-xl px-3 py-2.5" style={{ background: t.cardAlt, border: `1px solid ${t.border}` }}>
+                    <div className="text-xs font-bold" style={{ color: t.text }}>Entrega del domiciliario</div>
+                    {due > 0 ? (
+                      <label className="mt-1.5 flex flex-col gap-1 text-[11px] font-semibold" style={{ color: t.muted }}>
+                        Efectivo recibido (debe {fmt(due)})
+                        <span className="flex items-center gap-2 rounded-lg px-3 py-1.5" style={{ background: t.input, border: `1.5px solid ${t.inputB}` }}>
+                          <span>$</span>
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            aria-label="Efectivo recibido"
+                            value={(courierCash || String(due)) ? Number(courierCash || due).toLocaleString("es-CO") : ""}
+                            onChange={(event) => setCourierCash(event.target.value.replace(/\D/g, ""))}
+                            className="w-full bg-transparent text-sm font-semibold tabular-nums outline-none"
+                            style={{ color: t.text }}
+                          />
+                        </span>
+                      </label>
+                    ) : (
+                      <p className="mt-1 text-[11px]" style={{ color: t.muted }}>Ya está pagado: solo falta entregarlo.</p>
+                    )}
+                    <button
+                      type="button"
+                      disabled={due > 0 && Number(courierCash || due) < due}
+                      onClick={() => deliverOrder(modal.idx!)}
+                      className="mt-2 w-full cursor-pointer rounded-xl py-2.5 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-40"
+                      style={{ background: "var(--brand-gold-gradient)", color: "var(--brand-gold-ink)" }}
+                    >
+                      {due > 0 ? `Confirmar entrega y cobro de ${fmt(Number(courierCash || due))}` : "Confirmar entrega"}
+                    </button>
+                  </div>
+                )
+              })()}
+              {row && !isCourier && collectedAtDoor(row) && !["Pagado", "Rechazado"].includes(String(row[8])) && !["Cancelado", "Entregado"].includes(String(row[7])) && (
+                <button
+                  type="button"
+                  onClick={() => markPaidAtShop(modal.idx!)}
+                  className="w-full cursor-pointer rounded-xl py-2 text-xs font-bold"
+                  style={{ background: `${C.mustard}14`, color: C.mustard }}
+                >
+                  El cliente pagó en el local
+                </button>
+              )}
+              {loadOrders().some((order) => order.id === row?.[0]) && ORDER_TO_PRODUCTION[String(row?.[7])] && (
+                <button
+                  type="button"
+                  onClick={() => setClientOrderStatus(modal.idx!, String(row?.[7]))}
+                  className="w-full cursor-pointer rounded-xl py-2 text-xs font-bold"
+                  style={{ background: `${C.mustard}14`, color: C.mustard }}
+                >
+                  Sincronizar producción con «{String(row?.[7])}»
+                </button>
+              )}
+              {String(row?.[8]) === "Rechazado" && (
+                <p className="rounded-xl px-3 py-2.5 text-xs" style={{ background: `${C.red}10`, color: C.red }}>
+                  Comprobante rechazado: {String(row?.[11] || "Sin motivo registrado.")}
+                </p>
+              )}
+              {(isTransferPaymentMethod(String(row?.[4] ?? "")) || proofOf(modal.idx!)) &&
+              String(row?.[8]) === "Pendiente de verificación" ? (
+                <div className="flex flex-col gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPaymentRejectionTarget(modal.idx!)
+                      setPaymentRejectionReason("")
+                      setPaymentRejectionError("")
+                    }}
+                    className="flex-1 cursor-pointer rounded-xl py-2.5 text-sm font-bold"
+                    style={{ background: `${C.red}12`, color: C.red }}
+                  >
+                    Rechazar comprobante
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!proofOf(modal.idx!)}
+                    onClick={() => approveOrderForProduction(modal.idx!)}
+                    className="flex-1 cursor-pointer rounded-xl py-2.5 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-40"
+                    style={{ background: "var(--brand-gold-gradient)", color: "var(--brand-gold-ink)" }}
+                  >
+                    Aprobar comprobante y enviar a producción
+                  </button>
+                </div>
+              ) : String(row?.[9]) === "Autorizada" ? (
+                <p className="text-center text-sm font-semibold" style={{ color: "#2E7D60" }}>
+                  Pago aprobado y producción autorizada.
+                </p>
+              ) : String(row?.[9]) === "Enviada a producción" ? (
+                <p className="text-center text-sm font-semibold" style={{ color: "#2E7D60" }}>
+                  Ya se envió a producción.
+                </p>
+              ) : String(row?.[8]) !== "Rechazado" && (
+                <button
+                  type="button"
+                  disabled={
+                    (String(row?.[5]) !== "Contraentrega" &&
+                      (String(row?.[8]) !== "Pagado" || !proofOf(modal.idx!))) ||
+                    ["Autorizada", "Enviada a producción"].includes(String(row?.[9]))
+                  }
+                  onClick={() => approveOrderForProduction(modal.idx!)}
+                  className="w-full cursor-pointer rounded-xl py-2.5 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-40"
+                  style={{ background: "var(--brand-gold-gradient)", color: "var(--brand-gold-ink)" }}
+                >
+                  Confirmar pedido y enviar a producción
+                </button>
+              )}
+                </div>
+              </div>
               {(proofOf(modal.idx!) || paymentProofDraft) && (
-                <div className="rounded-2xl px-4 py-3 md:col-start-2 md:row-span-6 self-start" style={{ border: `1px solid ${t.border}` }}>
+                <div className="rounded-2xl px-4 py-3" style={{ border: `1px solid ${t.border}` }}>
                   <h4 className="mb-2 text-xs font-bold uppercase tracking-wide" style={{ color: t.text }}>
                     Comprobante de transferencia
                   </h4>
+                  {/* The image (a phone capture: tall and narrow) beside its validator, so no width goes to waste */}
+                  <div className="grid gap-3 sm:grid-cols-[minmax(0,120px)_minmax(0,1fr)] sm:items-start">
                   {/* Click it to see it big (another click closes it) */}
-                  <ZoomableImage
+                  <ProofImage
                     src={proofOf(modal.idx!) || paymentProofDraft}
                     alt={`Comprobante de pago de ${String(row?.[0] ?? "pedido")}`}
-                    className="max-h-48 w-full rounded-xl object-contain"
+                    className="max-h-56 w-full rounded-xl object-contain object-top"
                     zoomClassName={PROOF_ZOOM}
                   />
+                  <div className="min-w-0 [&>*:first-child]:mt-0">
                   {(() => {
                     // Validator: what the system already checked when the client sent it, and what's left for you
                     const shopOrder = loadOrders().find((order) => order.id === row?.[0])
@@ -6396,7 +6671,7 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
                             <div className="grid grid-cols-4 gap-1.5">
                               {proofs.map((proof, index) => (
                                 <div key={index} className="overflow-hidden rounded-lg" style={{ border: `1px solid ${t.border}` }}>
-                                  <ZoomableImage src={proof.image} alt={`Comprobante ${index + 1}${proof.reference ? ` · ref. ${proof.reference}` : ""}`} className="h-20 w-full object-cover" zoomClassName={PROOF_ZOOM} />
+                                  <ProofImage src={shopOrder ? proofSrc(shopOrder, proof, index) : proof.image ?? ""} alt={`Comprobante ${index + 1}${proof.reference ? ` · ref. ${proof.reference}` : ""}`} className="h-20 w-full object-cover" zoomClassName={PROOF_ZOOM} />
                                   {proof.amount ? <div className="truncate px-1 text-[10px]" style={{ color: t.muted }}>{fmt(proof.amount)}</div> : null}
                                   {proof.doubtful && <div className="truncate px-1 text-[10px] font-bold" style={{ color: C.red }} title="No parece un comprobante real">⚠ Dudoso</div>}
                                 </div>
@@ -6407,126 +6682,11 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
                       </>
                     )
                   })()}
+                  </div>
+                  </div>
                 </div>
               )}
-              {(() => {
-                const current = String(row?.[8] || "Pendiente")
-                const next = nextPaymentStatus(current, String(row?.[5] ?? ""))
-                return (
-                  <label className="md:col-start-2 flex flex-col gap-1.5 text-xs font-semibold" style={{ color: t.text }}>
-                    Estado de pago
-                    <select
-                      value={current}
-                      disabled={!next}
-                      onChange={(event) => setOrderPayment(modal.idx!, event.target.value)}
-                      className="w-full cursor-pointer rounded-lg px-3 py-2 text-sm disabled:cursor-default"
-                      style={{
-                        background: current === "Pagado" ? "rgba(46,125,96,0.10)" : t.card,
-                        color: current === "Pagado" ? "#2E7D60" : t.text,
-                        border: `1px solid ${t.border}`,
-                      }}
-                    >
-                      {[current, ...(next ? [next] : [])].map((status) => (
-                        <option key={status} value={status}>{status}</option>
-                      ))}
-                    </select>
-                    <span className="text-[11px] font-normal" style={{ color: t.muted }}>
-                      {next ? "Solo avanza; al pasarlo a «Pagado» se crea la venta del pedido." : "Pagado: la venta ya quedó registrada."}
-                    </span>
-                  </label>
-                )
-              })()}
-              {row && (
-                <label className="md:col-start-2 flex flex-col gap-1.5 text-xs font-semibold" style={{ color: t.text }}>
-                  {loadOrders().some((order) => order.id === row?.[0]) ? "Estado del pedido (lo ve el cliente)" : "Estado del pedido"}
-                  <select
-                    value={String(row?.[7] ?? "")}
-                    onChange={(e) => setClientOrderStatus(modal.idx!, e.target.value)}
-                    className="w-full rounded-lg px-3 py-2 text-sm"
-                    style={{ background: t.card, color: t.text, border: `1px solid ${t.border}` }}
-                  >
-                    {(() => {
-                      // Every status is listed; the ones already passed show in grey and can't be chosen (it only
-                      // moves forward). Entregado and Cancelado are final.
-                      const flow = [...((Number(row?.[6]) || 0) >= APPROVAL_MIN ? ["Por confirmar"] : []), ...ORDER_STEPS]
-                      const current = String(row?.[7] ?? "")
-                      const at = flow.indexOf(current)
-                      const final = ["Entregado", "Cancelado"].includes(current)
-                      return [...new Set([current, ...flow, "Cancelado"])].filter(Boolean).map((status) => {
-                        const passed = status !== current && (final || (status !== "Cancelado" && flow.indexOf(status) < at))
-                        return (
-                          <option key={status} value={status} disabled={passed} style={passed ? { color: "#9a958c" } : undefined}>
-                            {status}
-                          </option>
-                        )
-                      })
-                    })()}
-                  </select>
-                </label>
-              )}
-              {loadOrders().some((order) => order.id === row?.[0]) && ORDER_TO_PRODUCTION[String(row?.[7])] && (
-                <button
-                  type="button"
-                  onClick={() => setClientOrderStatus(modal.idx!, String(row?.[7]))}
-                  className="md:col-start-2 self-start w-full cursor-pointer rounded-xl py-2 text-xs font-bold"
-                  style={{ background: `${C.mustard}14`, color: C.mustard }}
-                >
-                  Sincronizar producción con «{String(row?.[7])}»
-                </button>
-              )}
-              {String(row?.[8]) === "Rechazado" && (
-                <p className="md:col-start-2 rounded-xl px-3 py-2.5 text-xs" style={{ background: `${C.red}10`, color: C.red }}>
-                  Comprobante rechazado: {String(row?.[11] || "Sin motivo registrado.")}
-                </p>
-              )}
-              {(isTransferPaymentMethod(String(row?.[4] ?? "")) || proofOf(modal.idx!)) &&
-              String(row?.[8]) === "Pendiente de verificación" ? (
-                <div className="md:col-start-2 flex flex-col gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPaymentRejectionTarget(modal.idx!)
-                      setPaymentRejectionReason("")
-                      setPaymentRejectionError("")
-                    }}
-                    className="flex-1 cursor-pointer rounded-xl py-2.5 text-sm font-bold"
-                    style={{ background: `${C.red}12`, color: C.red }}
-                  >
-                    Rechazar comprobante
-                  </button>
-                  <button
-                    type="button"
-                    disabled={!proofOf(modal.idx!)}
-                    onClick={() => approveOrderForProduction(modal.idx!)}
-                    className="flex-1 cursor-pointer rounded-xl py-2.5 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-40"
-                    style={{ background: "var(--brand-gold-gradient)", color: "var(--brand-gold-ink)" }}
-                  >
-                    Aprobar comprobante y enviar a producción
-                  </button>
-                </div>
-              ) : String(row?.[9]) === "Autorizada" ? (
-                <p className="md:col-start-2 text-center text-sm font-semibold" style={{ color: "#2E7D60" }}>
-                  Pago aprobado y producción autorizada.
-                </p>
-              ) : String(row?.[9]) === "Enviada a producción" ? (
-                <p className="md:col-start-2 text-center text-sm font-semibold" style={{ color: "#2E7D60" }}>
-                  Ya se envió a producción.
-                </p>
-              ) : String(row?.[8]) !== "Rechazado" && (
-                <button
-                  type="button"
-                  disabled={
-                    (String(row?.[5]) !== "Contraentrega" &&
-                      (String(row?.[8]) !== "Pagado" || !proofOf(modal.idx!))) ||
-                    ["Autorizada", "Enviada a producción"].includes(String(row?.[9]))
-                  }
-                  onClick={() => approveOrderForProduction(modal.idx!)}
-                  className="md:col-start-2 self-start w-full cursor-pointer rounded-xl py-2.5 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-40"
-                  style={{ background: "var(--brand-gold-gradient)", color: "var(--brand-gold-ink)" }}
-                >
-                  Confirmar pedido y enviar a producción
-                </button>
-              )}
+              </div>
             </div>
           )}
           {isView && isSales && row && (() => {
@@ -6656,7 +6816,7 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
                 {proof && (
                   <div className="rounded-2xl px-4 py-3" style={{ border: `1px solid ${t.border}` }}>
                     {title("Comprobante de pago")}
-                    <ZoomableImage src={proof} alt="Comprobante de pago" className="max-h-72 w-full rounded-lg object-contain" zoomClassName={PROOF_ZOOM} />
+                    <ProofImage src={proof} alt="Comprobante de pago" className="max-h-72 w-full rounded-lg object-contain" zoomClassName={PROOF_ZOOM} />
                   </div>
                 )}
               </div>

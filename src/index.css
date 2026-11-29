@@ -115,6 +115,11 @@ body {
   border-radius: 999px;
 }
 
+/* Photo cards (the products of the order form) aren't pills: the round shape cut their name and price */
+.admin-panel button.admin-card-button {
+  border-radius: 0.75rem;
+}
+
 .admin-panel .text-xs {
   font-size: 0.875rem !important;
   line-height: 1.4;

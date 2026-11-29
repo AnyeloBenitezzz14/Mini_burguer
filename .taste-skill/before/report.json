@@ -1,0 +1,2769 @@
+{
+ "url": "http://localhost:8443/",
+ "at": "2026-11-03T13:53:02.221Z",
+ "allow": [],
+ "viewports": [
+  {
+   "width": 1440,
+   "height": 900,
+   "load": "load",
+   "screens": 6,
+   "filled": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "motion": {
+    "elements": 41,
+    "css": 34,
+    "transitions": 7,
+    "scripted": 0,
+    "videos": 0,
+    "playingVideos": 0
+   },
+   "metrics": {
+    "viewport": {
+     "w": 1440,
+     "h": 900
+    },
+    "page": {
+     "height": 4662,
+     "screens": 5.2,
+     "words": 577,
+     "img": 10,
+     "video": 0,
+     "canvas": 0,
+     "svg": 35,
+     "sections": 6,
+     "horizontalOverflow": 0,
+     "overflowCulprits": [],
+     "uiFragments": 0,
+     "uiAbuse": false,
+     "realPictures": 8,
+     "videoCount": 0,
+     "uiPictures": 0,
+     "pictureSamples": [
+      "landing-background.png",
+      "62",
+      "photo-1553979459-d2229ba7433b?w=500&h=400&fit=cr",
+      "63",
+      "photo-1550547660-d9450f859349?w=500&h=400&fit=cr",
+      "photo-1571091718767-18b5b1457add?w=500&h=400&fit",
+      "64",
+      "story-bello.png"
+     ],
+     "blendText": 0,
+     "sideScrollers": 0,
+     "brokenImages": [],
+     "emoji": [],
+     "videosNoPoster": 0
+    },
+    "hero": {
+     "text": "EL SABOR QUE TE REÚNE",
+     "words": 5,
+     "chars": 21,
+     "lines": 2,
+     "size": 73.4,
+     "vw": 5.1,
+     "font": "Antry Sans Bold",
+     "weight": 400,
+     "tracking": 0.005,
+     "leading": 1.08,
+     "upper": true,
+     "italic": false,
+     "mono": false,
+     "align": "left",
+     "position": "left",
+     "widthRatio": 0.31,
+     "top": 306,
+     "gradientText": true,
+     "tag": "h1",
+     "kind": "heading"
+    },
+    "h1": {
+     "text": "EL SABOR QUE TE REÚNE",
+     "words": 5,
+     "lines": 2,
+     "size": 72,
+     "font": "Antry Sans Bold"
+    },
+    "headings": [
+     {
+      "text": "EL SABOR QUE TE REÚNE",
+      "words": 5,
+      "chars": 21,
+      "lines": 2,
+      "size": 73.4,
+      "vw": 5.1,
+      "font": "Antry Sans Bold",
+      "weight": 400,
+      "tracking": 0.005,
+      "leading": 1.08,
+      "upper": true,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "left",
+      "widthRatio": 0.31,
+      "top": 306,
+      "gradientText": true,
+      "tag": "h1",
+      "kind": "heading"
+     },
+     {
+      "text": "Todo lo que preparamos",
+      "words": 4,
+      "chars": 22,
+      "lines": 1,
+      "size": 56,
+      "vw": 3.9,
+      "font": "Antry Sans Bold",
+      "weight": 400,
+      "tracking": 0.005,
+      "leading": 1.5,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "center",
+      "widthRatio": 0.84,
+      "top": 1172,
+      "tag": "h2",
+      "kind": "heading"
+     },
+     {
+      "text": "¿Cómo funciona?",
+      "words": 2,
+      "chars": 15,
+      "lines": 1,
+      "size": 56,
+      "vw": 3.9,
+      "font": "Antry Sans Bold",
+      "weight": 400,
+      "tracking": 0.005,
+      "leading": 1.5,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "center",
+      "widthRatio": 0.71,
+      "top": 2284,
+      "tag": "h2",
+      "kind": "heading"
+     },
+     {
+      "text": "01",
+      "words": 1,
+      "chars": 2,
+      "lines": 1,
+      "size": 48,
+      "vw": 3.3,
+      "font": "Barlow Condensed",
+      "weight": 900,
+      "tracking": 0,
+      "leading": 1,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "left",
+      "widthRatio": 0.18,
+      "top": 2441,
+      "tag": "div",
+      "kind": "heading"
+     },
+     {
+      "text": "02",
+      "words": 1,
+      "chars": 2,
+      "lines": 1,
+      "size": 48,
+      "vw": 3.3,
+      "font": "Barlow Condensed",
+      "weight": 900,
+      "tracking": 0,
+      "leading": 1,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "center",
+      "widthRatio": 0.18,
+      "top": 2441,
+      "tag": "div",
+      "kind": "heading"
+     },
+     {
+      "text": "03",
+      "words": 1,
+      "chars": 2,
+      "lines": 1,
+      "size": 48,
+      "vw": 3.3,
+      "font": "Barlow Condensed",
+      "weight": 900,
+      "tracking": 0,
+      "leading": 1,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "right",
+      "widthRatio": 0.18,
+      "top": 2441,
+      "tag": "div",
+      "kind": "heading"
+     },
+     {
+      "text": "Más que un restaurante, somos el parche",
+      "words": 7,
+      "chars": 39,
+      "lines": 2,
+      "size": 48,
+      "vw": 3.3,
+      "font": "Antry Sans Bold",
+      "weight": 400,
+      "tracking": 0.005,
+      "leading": 1.1,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "left",
+      "widthRatio": 0.42,
+      "top": 2856,
+      "gradientText": true,
+      "tag": "h2",
+      "kind": "heading"
+     },
+     {
+      "text": "¿Listo para pedir?",
+      "words": 3,
+      "chars": 18,
+      "lines": 1,
+      "size": 56,
+      "vw": 3.9,
+      "font": "Antry Sans Bold",
+      "weight": 400,
+      "tracking": 0.005,
+      "leading": 1.5,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "center",
+      "position": "center",
+      "widthRatio": 0.4,
+      "top": 3970,
+      "tag": "h2",
+      "kind": "heading"
+     }
+    ],
+    "headingSummary": {
+     "count": 8,
+     "maxLines": 2,
+     "over2Lines": 0,
+     "statements": 0,
+     "centered": 1,
+     "medianWords": 2,
+     "mixedFontHeadings": 0
+    },
+    "type": {
+     "families": [
+      {
+       "family": "Outfit",
+       "share": 0.84,
+       "mono": false
+      },
+      {
+       "family": "Barlow Condensed",
+       "share": 0.1,
+       "mono": false
+      },
+      {
+       "family": "Antry Sans Bold",
+       "share": 0.05,
+       "mono": false
+      },
+      {
+       "family": "Roboto Condensed",
+       "share": 0,
+       "mono": false
+      },
+      {
+       "family": "League Spartan",
+       "share": 0,
+       "mono": false
+      }
+     ],
+     "familyCount": 5,
+     "sizes": [
+      12,
+      14,
+      15,
+      16,
+      18,
+      20,
+      24,
+      48,
+      56,
+      72,
+      73
+     ],
+     "sizeCount": 11,
+     "notLoaded": [
+      "Antry Sans Bold"
+     ],
+     "body": {
+      "font": "Outfit",
+      "size": 12,
+      "leading": 1.63,
+      "weight": 400,
+      "tracking": 0,
+      "contrast": null
+     },
+     "measureChars": 76,
+     "max": {
+      "size": 73.4,
+      "vw": 5.1,
+      "font": "Antry Sans Bold",
+      "text": "EL SABOR QUE"
+     },
+     "monoShare": 0,
+     "monoProseShare": 0,
+     "monoFamilies": [],
+     "monoSamples": [],
+     "microLabels": 2,
+     "microLabelShare": 0.008,
+     "microSamples": [
+      "Nuestro Menú",
+      "Nuestra Historia"
+     ],
+     "upperShare": 0.03,
+     "centerShare": 0.42,
+     "smallText": 11
+    },
+    "eyebrows": [
+     {
+      "text": "Desde 2013 en Bello, Antioquia",
+      "above": "EL SABOR QUE TE REÚNE",
+      "upper": false,
+      "tracked": false,
+      "mono": false,
+      "pill": true,
+      "size": 12,
+      "top": 259
+     },
+     {
+      "text": "Nuestro Menú",
+      "above": "Todo lo que preparamos",
+      "upper": true,
+      "tracked": true,
+      "mono": false,
+      "pill": true,
+      "size": 14,
+      "top": 1135
+     },
+     {
+      "text": "Nuestra Historia",
+      "above": "Más que un restaurante, somos el parche",
+      "upper": true,
+      "tracked": true,
+      "mono": false,
+      "pill": true,
+      "size": 12,
+      "top": 2812
+     }
+    ],
+    "numbered": [
+     {
+      "text": "01",
+      "size": 48,
+      "top": 2441
+     },
+     {
+      "text": "02",
+      "size": 48,
+      "top": 2441
+     },
+     {
+      "text": "03",
+      "size": 48,
+      "top": 2441
+     }
+    ],
+    "color": {
+     "bodyBg": "#f4eedc",
+     "bodyBgHsl": {
+      "h": 45,
+      "s": 0.52,
+      "l": 0.91
+     },
+     "dark": false,
+     "sectionBgs": [
+      {
+       "color": "#faf4e8",
+       "top": 0,
+       "hsl": {
+        "h": 40,
+        "s": 0.64,
+        "l": 0.95
+       }
+      },
+      {
+       "color": "#080d0f",
+       "top": 0,
+       "hsl": {
+        "h": 197,
+        "s": 0.3,
+        "l": 0.05
+       }
+      },
+      {
+       "color": "#191512",
+       "top": 2188,
+       "hsl": {
+        "h": 26,
+        "s": 0.16,
+        "l": 0.08
+       }
+      },
+      {
+       "color": "#17130d",
+       "top": 3874,
+       "hsl": {
+        "h": 36,
+        "s": 0.28,
+        "l": 0.07
+       }
+      }
+     ],
+     "textColors": [
+      {
+       "color": "#ffffff",
+       "share": 0.41
+      },
+      {
+       "color": "#62594d",
+       "share": 0.26
+      },
+      {
+       "color": "#faf3e0",
+       "share": 0.06
+      },
+      {
+       "color": "#18140a",
+       "share": 0.04
+      },
+      {
+       "color": "#71695d",
+       "share": 0.03
+      }
+     ],
+     "button": {
+      "bg": "#b68c1c",
+      "hsl": {
+       "h": 44,
+       "s": 0.73,
+       "l": 0.41
+      },
+      "fg": "#ffffff"
+     },
+     "lowContrast": [
+      {
+       "text": "Nuestra Historia",
+       "ratio": 2.8,
+       "need": 4.5,
+       "size": 12,
+       "fg": "#b68c1c",
+       "bg": "#faf4e8"
+      },
+      {
+       "text": "Todos",
+       "ratio": 3.1,
+       "need": 4.5,
+       "size": 14,
+       "fg": "#ffffff",
+       "bg": "#b68c1c"
+      }
+     ]
+    },
+    "buttons": {
+     "count": 18,
+     "inHero": 2,
+     "radius": "pill",
+     "height": 42,
+     "withShadow": 18,
+     "withGradient": 0,
+     "mono": 0,
+     "upper": 0,
+     "heroLabels": [
+      "Iniciar sesión",
+      "Pide Ahora"
+     ]
+    },
+    "surfaces": {
+     "shadowStatic": 35,
+     "shadowOverlay": 4,
+     "shadowSamples": [
+      "div.landing-reveal.landing-promo-card → rgba(43, 33, 18, 0.06) 0px 8px 24px 0px",
+      "div.landing-reveal.landing-promo-card → rgba(43, 33, 18, 0.06) 0px 8px 24px 0px",
+      "button.flex.flex-shrink-0 → rgba(182, 140, 28, 0.333) 0px 6px 16px 0px",
+      "button.flex.flex-shrink-0 → rgba(0, 0, 0, 0.04) 0px 1px 2px 0px"
+     ],
+     "gradients": 2,
+     "scrims": 1,
+     "gradientSamples": [
+      "section#pedidos.landing-cta.py-16 → radial-gradient(82% 58% at 50% 100%, rgba(182, 140, 28, 0.14), rgba(0, 0, 0, 0) 100%), none",
+      "footer#contacto.landing-footer.pt-14 → radial-gradient(82% 58% at 50% 0%, rgba(182, 140, 28, 0.14), rgba(0, 0, 0, 0) 100%), radial-gradient(at 10% 35"
+     ],
+     "gradientText": 6,
+     "hairlines": 2,
+     "hairlineSamples": [
+      "div.grid.grid-cols-1 1280px",
+      "div.mt-3.pt-3 256px"
+     ],
+     "outlinedBoxes": 13,
+     "dashed": 0,
+     "blurred": 0,
+     "roundedBoxes": 20,
+     "boxRadius": 16,
+     "squareMedia": 1,
+     "roundedMedia": 7,
+     "mediaRadius": 16,
+     "textShadow": 4,
+     "cardRows": [
+      {
+       "count": 6,
+       "iconTopped": false,
+       "rounded": true,
+       "top": 1448
+      },
+      {
+       "count": 3,
+       "iconTopped": true,
+       "rounded": true,
+       "top": 2408
+      },
+      {
+       "count": 3,
+       "iconTopped": true,
+       "rounded": true,
+       "top": 3309
+      },
+      {
+       "count": 4,
+       "iconTopped": true,
+       "rounded": true,
+       "top": 3620
+      }
+     ]
+    },
+    "heroMedia": [
+     {
+      "type": "img",
+      "ratio": 1
+     }
+    ],
+    "nav": {
+     "links": 6,
+     "fixed": true,
+     "height": 96,
+     "floatingPill": false,
+     "blur": false
+    },
+    "fontsLoaded": [
+     "anton",
+     "barlow condensed",
+     "league spartan",
+     "outfit",
+     "roboto condensed"
+    ]
+   },
+   "layout": {
+    "viewport": {
+     "w": 1440,
+     "h": 900
+    },
+    "pageH": 4662,
+    "margins": {
+     "left": 80,
+     "right": 112
+    },
+    "sections": [
+     {
+      "sel": "section#inicio.relative.min-h-screen",
+      "tag": "section",
+      "top": 0,
+      "height": 900,
+      "words": 31,
+      "media": 1,
+      "middle": 0,
+      "heading": {
+       "text": "EL SABOR QUE",
+       "size": 73,
+       "tag": "h1"
+      },
+      "left": 112,
+      "right": 947,
+      "textLeft": 112,
+      "textRight": 947,
+      "fullBleed": true,
+      "footer": false,
+      "hero": true,
+      "continues": false,
+      "pinned": false
+     },
+     {
+      "sel": "section.py-6.px-5",
+      "tag": "section",
+      "top": 900,
+      "height": 148,
+      "words": 25,
+      "media": 0,
+      "middle": 213,
+      "heading": null,
+      "left": 173,
+      "right": 362,
+      "textLeft": 173,
+      "textRight": 362,
+      "fullBleed": false,
+      "footer": false,
+      "hero": false,
+      "continues": false,
+      "pinned": false
+     },
+     {
+      "sel": "section#menu.py-12.sm:py-20",
+      "tag": "section",
+      "top": 1048,
+      "height": 1140,
+      "words": 35,
+      "media": 6,
+      "middle": 0,
+      "heading": {
+       "text": "Todo lo que",
+       "size": 56,
+       "tag": "h2"
+      },
+      "left": 112,
+      "right": 112,
+      "textLeft": 112,
+      "textRight": 319,
+      "fullBleed": false,
+      "footer": false,
+      "hero": false,
+      "continues": false,
+      "pinned": false
+     },
+     {
+      "sel": "section.py-16.sm:py-24",
+      "tag": "section",
+      "top": 2188,
+      "height": 528,
+      "words": 35,
+      "media": 0,
+      "middle": 87,
+      "heading": {
+       "text": "¿Cómo",
+       "size": 56,
+       "tag": "h2"
+      },
+      "left": 208,
+      "right": 235,
+      "textLeft": 208,
+      "textRight": 304,
+      "fullBleed": false,
+      "footer": false,
+      "hero": false,
+      "continues": false,
+      "pinned": false
+     },
+     {
+      "sel": "section#nosotros.py-16.sm:py-24",
+      "tag": "section",
+      "top": 2716,
+      "height": 1158,
+      "words": 173,
+      "media": 1,
+      "middle": 0,
+      "heading": {
+       "text": "Más que un restaurante,",
+       "size": 48,
+       "tag": "h2"
+      },
+      "left": 80,
+      "right": 82,
+      "textLeft": 80,
+      "textRight": 115,
+      "fullBleed": false,
+      "footer": false,
+      "hero": false,
+      "continues": false,
+      "pinned": false
+     },
+     {
+      "sel": "section#pedidos.landing-cta.py-16",
+      "tag": "section",
+      "top": 3874,
+      "height": 404,
+      "words": 18,
+      "media": 0,
+      "middle": 0,
+      "heading": {
+       "text": "¿Listo para",
+       "size": 56,
+       "tag": "h2"
+      },
+      "left": 470,
+      "right": 470,
+      "textLeft": 470,
+      "textRight": 470,
+      "fullBleed": false,
+      "footer": false,
+      "hero": false,
+      "continues": false,
+      "pinned": false
+     },
+     {
+      "sel": "footer#contacto.landing-footer.pt-14",
+      "tag": "footer",
+      "top": 4278,
+      "height": 384,
+      "words": 48,
+      "media": 0,
+      "middle": 57,
+      "heading": {
+       "text": "Contacto",
+       "size": 16,
+       "tag": "h4"
+      },
+      "left": 80,
+      "right": 269,
+      "textLeft": 80,
+      "textRight": 269,
+      "fullBleed": false,
+      "footer": true,
+      "hero": false,
+      "continues": false,
+      "pinned": false
+     }
+    ],
+    "gaps": [],
+    "h1s": [
+     {
+      "text": "EL SABOR QUE TE REÚNE",
+      "size": 72,
+      "top": 306,
+      "firstScreen": true
+     }
+    ],
+    "edgeText": [],
+    "edges": [
+     {
+      "x": 105,
+      "n": 6
+     },
+     {
+      "x": 80,
+      "n": 5
+     },
+     {
+      "x": 375,
+      "n": 2
+     },
+     {
+      "x": 538,
+      "n": 2
+     },
+     {
+      "x": 972,
+      "n": 2
+     },
+     {
+      "x": 208,
+      "n": 1
+     },
+     {
+      "x": 241,
+      "n": 1
+     },
+     {
+      "x": 589,
+      "n": 1
+     },
+     {
+      "x": 937,
+      "n": 1
+     }
+    ],
+    "leftBlocks": 21,
+    "bodySize": 16,
+    "stage": false,
+    "explains": true,
+    "slivers": [],
+    "voidShare": 0,
+    "voidBox": null
+   },
+   "app": null,
+   "consoleErrors": []
+  },
+  {
+   "width": 768,
+   "height": 1024,
+   "load": "load",
+   "screens": 6,
+   "filled": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "motion": {
+    "elements": 41,
+    "css": 34,
+    "transitions": 7,
+    "scripted": 0,
+    "videos": 0,
+    "playingVideos": 0
+   },
+   "metrics": {
+    "viewport": {
+     "w": 768,
+     "h": 1024
+    },
+    "page": {
+     "height": 5257,
+     "screens": 5.1,
+     "words": 572,
+     "img": 10,
+     "video": 0,
+     "canvas": 0,
+     "svg": 35,
+     "sections": 6,
+     "horizontalOverflow": 0,
+     "overflowCulprits": [],
+     "uiFragments": 0,
+     "uiAbuse": false,
+     "realPictures": 8,
+     "videoCount": 0,
+     "uiPictures": 0,
+     "pictureSamples": [
+      "landing-background.png",
+      "62",
+      "photo-1553979459-d2229ba7433b?w=500&h=400&fit=cr",
+      "63",
+      "photo-1550547660-d9450f859349?w=500&h=400&fit=cr",
+      "photo-1571091718767-18b5b1457add?w=500&h=400&fit",
+      "64",
+      "story-bello.png"
+     ],
+     "blendText": 0,
+     "sideScrollers": 0,
+     "brokenImages": [],
+     "emoji": [],
+     "videosNoPoster": 0
+    },
+    "hero": {
+     "text": "EL SABOR QUE TE REÚNE",
+     "words": 5,
+     "chars": 21,
+     "lines": 2,
+     "size": 39.2,
+     "vw": 5.1,
+     "font": "Antry Sans Bold",
+     "weight": 400,
+     "tracking": 0.005,
+     "leading": 1.08,
+     "upper": true,
+     "italic": false,
+     "mono": false,
+     "align": "left",
+     "position": "left",
+     "widthRatio": 0.58,
+     "top": 404,
+     "gradientText": true,
+     "tag": "h1",
+     "kind": "heading"
+    },
+    "h1": {
+     "text": "EL SABOR QUE TE REÚNE",
+     "words": 5,
+     "lines": 2,
+     "size": 38.4,
+     "font": "Antry Sans Bold"
+    },
+    "headings": [
+     {
+      "text": "EL SABOR QUE TE REÚNE",
+      "words": 5,
+      "chars": 21,
+      "lines": 2,
+      "size": 39.2,
+      "vw": 5.1,
+      "font": "Antry Sans Bold",
+      "weight": 400,
+      "tracking": 0.005,
+      "leading": 1.08,
+      "upper": true,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "left",
+      "widthRatio": 0.58,
+      "top": 404,
+      "gradientText": true,
+      "tag": "h1",
+      "kind": "heading"
+     },
+     {
+      "text": "Todo lo que preparamos",
+      "words": 4,
+      "chars": 22,
+      "lines": 1,
+      "size": 46.1,
+      "vw": 6,
+      "font": "Antry Sans Bold",
+      "weight": 400,
+      "tracking": 0.005,
+      "leading": 1.5,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "center",
+      "widthRatio": 0.92,
+      "top": 1322,
+      "tag": "h2",
+      "kind": "heading"
+     },
+     {
+      "text": "¿Cómo funciona?",
+      "words": 2,
+      "chars": 15,
+      "lines": 1,
+      "size": 46.1,
+      "vw": 6,
+      "font": "Antry Sans Bold",
+      "weight": 400,
+      "tracking": 0.005,
+      "leading": 1.5,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "center",
+      "widthRatio": 0.92,
+      "top": 2213,
+      "tag": "h2",
+      "kind": "heading"
+     },
+     {
+      "text": "01",
+      "words": 1,
+      "chars": 2,
+      "lines": 1,
+      "size": 48,
+      "vw": 6.3,
+      "font": "Barlow Condensed",
+      "weight": 900,
+      "tracking": 0,
+      "leading": 1,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "left",
+      "widthRatio": 0.2,
+      "top": 2355,
+      "tag": "div",
+      "kind": "heading"
+     },
+     {
+      "text": "02",
+      "words": 1,
+      "chars": 2,
+      "lines": 1,
+      "size": 48,
+      "vw": 6.3,
+      "font": "Barlow Condensed",
+      "weight": 900,
+      "tracking": 0,
+      "leading": 1,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "center",
+      "widthRatio": 0.2,
+      "top": 2355,
+      "tag": "div",
+      "kind": "heading"
+     },
+     {
+      "text": "03",
+      "words": 1,
+      "chars": 2,
+      "lines": 1,
+      "size": 48,
+      "vw": 6.3,
+      "font": "Barlow Condensed",
+      "weight": 900,
+      "tracking": 0,
+      "leading": 1,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "right",
+      "widthRatio": 0.2,
+      "top": 2355,
+      "tag": "div",
+      "kind": "heading"
+     },
+     {
+      "text": "Más que un restaurante, somos el parche",
+      "words": 7,
+      "chars": 39,
+      "lines": 2,
+      "size": 38.4,
+      "vw": 5,
+      "font": "Antry Sans Bold",
+      "weight": 400,
+      "tracking": 0.005,
+      "leading": 1.1,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "center",
+      "widthRatio": 0.92,
+      "top": 2815,
+      "gradientText": true,
+      "tag": "h2",
+      "kind": "heading"
+     },
+     {
+      "text": "¿Listo para pedir?",
+      "words": 3,
+      "chars": 18,
+      "lines": 1,
+      "size": 53.8,
+      "vw": 7,
+      "font": "Antry Sans Bold",
+      "weight": 400,
+      "tracking": 0.005,
+      "leading": 1.5,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "center",
+      "position": "center",
+      "widthRatio": 0.75,
+      "top": 4361,
+      "tag": "h2",
+      "kind": "heading"
+     }
+    ],
+    "headingSummary": {
+     "count": 8,
+     "maxLines": 2,
+     "over2Lines": 0,
+     "statements": 0,
+     "centered": 1,
+     "medianWords": 2,
+     "mixedFontHeadings": 0
+    },
+    "type": {
+     "families": [
+      {
+       "family": "Outfit",
+       "share": 0.85,
+       "mono": false
+      },
+      {
+       "family": "Barlow Condensed",
+       "share": 0.09,
+       "mono": false
+      },
+      {
+       "family": "Antry Sans Bold",
+       "share": 0.06,
+       "mono": false
+      },
+      {
+       "family": "Roboto Condensed",
+       "share": 0,
+       "mono": false
+      },
+      {
+       "family": "League Spartan",
+       "share": 0,
+       "mono": false
+      }
+     ],
+     "familyCount": 5,
+     "sizes": [
+      12,
+      14,
+      15,
+      16,
+      18,
+      20,
+      24,
+      38,
+      39,
+      46,
+      48,
+      54
+     ],
+     "sizeCount": 12,
+     "notLoaded": [
+      "Antry Sans Bold"
+     ],
+     "body": {
+      "font": "Outfit",
+      "size": 12,
+      "leading": 1.63,
+      "weight": 400,
+      "tracking": 0,
+      "contrast": null
+     },
+     "measureChars": 88,
+     "max": {
+      "size": 53.8,
+      "vw": 7,
+      "font": "Antry Sans Bold",
+      "text": "¿Listo para"
+     },
+     "monoShare": 0,
+     "monoProseShare": 0,
+     "monoFamilies": [],
+     "monoSamples": [],
+     "microLabels": 2,
+     "microLabelShare": 0.008,
+     "microSamples": [
+      "Nuestro Menú",
+      "Nuestra Historia"
+     ],
+     "upperShare": 0.03,
+     "centerShare": 0.42,
+     "smallText": 11
+    },
+    "eyebrows": [
+     {
+      "text": "Desde 2013 en Bello, Antioquia",
+      "above": "EL SABOR QUE TE REÚNE",
+      "upper": false,
+      "tracked": false,
+      "mono": false,
+      "pill": true,
+      "size": 12,
+      "top": 357
+     },
+     {
+      "text": "Nuestro Menú",
+      "above": "Todo lo que preparamos",
+      "upper": true,
+      "tracked": true,
+      "mono": false,
+      "pill": true,
+      "size": 14,
+      "top": 1285
+     },
+     {
+      "text": "Nuestra Historia",
+      "above": "Más que un restaurante, somos el parche",
+      "upper": true,
+      "tracked": true,
+      "mono": false,
+      "pill": true,
+      "size": 12,
+      "top": 2771
+     }
+    ],
+    "numbered": [
+     {
+      "text": "01",
+      "size": 48,
+      "top": 2355
+     },
+     {
+      "text": "02",
+      "size": 48,
+      "top": 2355
+     },
+     {
+      "text": "03",
+      "size": 48,
+      "top": 2355
+     }
+    ],
+    "color": {
+     "bodyBg": "#f4eedc",
+     "bodyBgHsl": {
+      "h": 45,
+      "s": 0.52,
+      "l": 0.91
+     },
+     "dark": false,
+     "sectionBgs": [
+      {
+       "color": "#faf4e8",
+       "top": 0,
+       "hsl": {
+        "h": 40,
+        "s": 0.64,
+        "l": 0.95
+       }
+      },
+      {
+       "color": "#080d0f",
+       "top": 0,
+       "hsl": {
+        "h": 197,
+        "s": 0.3,
+        "l": 0.05
+       }
+      },
+      {
+       "color": "#191512",
+       "top": 2117,
+       "hsl": {
+        "h": 26,
+        "s": 0.16,
+        "l": 0.08
+       }
+      },
+      {
+       "color": "#17130d",
+       "top": 4265,
+       "hsl": {
+        "h": 36,
+        "s": 0.28,
+        "l": 0.07
+       }
+      }
+     ],
+     "textColors": [
+      {
+       "color": "#ffffff",
+       "share": 0.4
+      },
+      {
+       "color": "#62594d",
+       "share": 0.26
+      },
+      {
+       "color": "#faf3e0",
+       "share": 0.07
+      },
+      {
+       "color": "#18140a",
+       "share": 0.04
+      },
+      {
+       "color": "#71695d",
+       "share": 0.03
+      }
+     ],
+     "button": {
+      "bg": "#b68c1c",
+      "hsl": {
+       "h": 44,
+       "s": 0.73,
+       "l": 0.41
+      },
+      "fg": "#ffffff"
+     },
+     "lowContrast": [
+      {
+       "text": "Nuestra Historia",
+       "ratio": 2.8,
+       "need": 4.5,
+       "size": 12,
+       "fg": "#b68c1c",
+       "bg": "#faf4e8"
+      },
+      {
+       "text": "Todos",
+       "ratio": 3.1,
+       "need": 4.5,
+       "size": 14,
+       "fg": "#ffffff",
+       "bg": "#b68c1c"
+      },
+      {
+       "text": "Favorita",
+       "ratio": 3.1,
+       "need": 4.5,
+       "size": 12,
+       "fg": "#ffffff",
+       "bg": "#b68c1c"
+      }
+     ]
+    },
+    "buttons": {
+     "count": 18,
+     "inHero": 2,
+     "radius": "pill",
+     "height": 42,
+     "withShadow": 18,
+     "withGradient": 0,
+     "mono": 0,
+     "upper": 0,
+     "heroLabels": [
+      "Iniciar sesión",
+      "Pide Ahora"
+     ]
+    },
+    "surfaces": {
+     "shadowStatic": 35,
+     "shadowOverlay": 4,
+     "shadowSamples": [
+      "div.landing-reveal.landing-promo-card → rgba(43, 33, 18, 0.06) 0px 8px 24px 0px",
+      "div.landing-reveal.landing-promo-card → rgba(43, 33, 18, 0.06) 0px 8px 24px 0px",
+      "button.flex.flex-shrink-0 → rgba(182, 140, 28, 0.333) 0px 6px 16px 0px",
+      "button.flex.flex-shrink-0 → rgba(0, 0, 0, 0.04) 0px 1px 2px 0px"
+     ],
+     "gradients": 2,
+     "scrims": 1,
+     "gradientSamples": [
+      "section#pedidos.landing-cta.py-16 → radial-gradient(82% 58% at 50% 100%, rgba(182, 140, 28, 0.14), rgba(0, 0, 0, 0) 100%), none",
+      "footer#contacto.landing-footer.pt-14 → radial-gradient(82% 58% at 50% 0%, rgba(182, 140, 28, 0.14), rgba(0, 0, 0, 0) 100%), radial-gradient(at 10% 35"
+     ],
+     "gradientText": 6,
+     "hairlines": 2,
+     "hairlineSamples": [
+      "div.grid.grid-cols-1 704px",
+      "div.mt-3.pt-3 298px"
+     ],
+     "outlinedBoxes": 13,
+     "dashed": 0,
+     "blurred": 0,
+     "roundedBoxes": 20,
+     "boxRadius": 16,
+     "squareMedia": 1,
+     "roundedMedia": 7,
+     "mediaRadius": 16,
+     "textShadow": 4,
+     "cardRows": [
+      {
+       "count": 6,
+       "iconTopped": false,
+       "rounded": true,
+       "top": 1633
+      },
+      {
+       "count": 3,
+       "iconTopped": true,
+       "rounded": true,
+       "top": 2322
+      },
+      {
+       "count": 3,
+       "iconTopped": true,
+       "rounded": true,
+       "top": 3558
+      },
+      {
+       "count": 4,
+       "iconTopped": true,
+       "rounded": true,
+       "top": 3967
+      }
+     ]
+    },
+    "heroMedia": [
+     {
+      "type": "img",
+      "ratio": 1
+     }
+    ],
+    "nav": {
+     "links": 1,
+     "fixed": true,
+     "height": 96,
+     "floatingPill": false,
+     "blur": false
+    },
+    "fontsLoaded": [
+     "anton",
+     "barlow condensed",
+     "league spartan",
+     "outfit",
+     "roboto condensed"
+    ]
+   },
+   "layout": {
+    "viewport": {
+     "w": 768,
+     "h": 1024
+    },
+    "pageH": 5257,
+    "margins": {
+     "left": 32,
+     "right": 34
+    },
+    "sections": [
+     {
+      "sel": "section#inicio.relative.min-h-screen",
+      "tag": "section",
+      "top": 0,
+      "height": 1024,
+      "words": 31,
+      "media": 1,
+      "middle": 0,
+      "heading": {
+       "text": "EL SABOR QUE",
+       "size": 39,
+       "tag": "h1"
+      },
+      "left": 32,
+      "right": 362,
+      "textLeft": 32,
+      "textRight": 362,
+      "fullBleed": true,
+      "footer": false,
+      "hero": true,
+      "continues": false,
+      "pinned": false
+     },
+     {
+      "sel": "section.py-6.px-5",
+      "tag": "section",
+      "top": 1024,
+      "height": 174,
+      "words": 25,
+      "media": 0,
+      "middle": 139,
+      "heading": null,
+      "left": 125,
+      "right": 76,
+      "textLeft": 125,
+      "textRight": 76,
+      "fullBleed": false,
+      "footer": false,
+      "hero": false,
+      "continues": false,
+      "pinned": false
+     },
+     {
+      "sel": "section#menu.py-12.sm:py-20",
+      "tag": "section",
+      "top": 1198,
+      "height": 919,
+      "words": 35,
+      "media": 6,
+      "middle": 0,
+      "heading": {
+       "text": "Todo lo que",
+       "size": 46,
+       "tag": "h2"
+      },
+      "left": 32,
+      "right": 32,
+      "textLeft": 32,
+      "textRight": 81,
+      "fullBleed": false,
+      "footer": false,
+      "hero": false,
+      "continues": false,
+      "pinned": false
+     },
+     {
+      "sel": "section.py-16.sm:py-24",
+      "tag": "section",
+      "top": 2117,
+      "height": 558,
+      "words": 35,
+      "media": 0,
+      "middle": 80,
+      "heading": {
+       "text": "01",
+       "size": 48,
+       "tag": "div"
+      },
+      "left": 32,
+      "right": 59,
+      "textLeft": 32,
+      "textRight": 122,
+      "fullBleed": false,
+      "footer": false,
+      "hero": false,
+      "continues": false,
+      "pinned": false
+     },
+     {
+      "sel": "section#nosotros.py-16.sm:py-24",
+      "tag": "section",
+      "top": 2675,
+      "height": 1590,
+      "words": 173,
+      "media": 1,
+      "middle": 0,
+      "heading": {
+       "text": "Más que un restaurante,",
+       "size": 38,
+       "tag": "h2"
+      },
+      "left": 32,
+      "right": 34,
+      "textLeft": 32,
+      "textRight": 53,
+      "fullBleed": false,
+      "footer": false,
+      "hero": false,
+      "continues": false,
+      "pinned": false
+     },
+     {
+      "sel": "section#pedidos.landing-cta.py-16",
+      "tag": "section",
+      "top": 4265,
+      "height": 401,
+      "words": 18,
+      "media": 0,
+      "middle": 0,
+      "heading": {
+       "text": "¿Listo para",
+       "size": 54,
+       "tag": "h2"
+      },
+      "left": 134,
+      "right": 134,
+      "textLeft": 134,
+      "textRight": 134,
+      "fullBleed": false,
+      "footer": false,
+      "hero": false,
+      "continues": false,
+      "pinned": false
+     },
+     {
+      "sel": "footer#contacto.landing-footer.pt-14",
+      "tag": "footer",
+      "top": 4666,
+      "height": 592,
+      "words": 48,
+      "media": 0,
+      "middle": 0,
+      "heading": {
+       "text": "Contacto",
+       "size": 16,
+       "tag": "h4"
+      },
+      "left": 32,
+      "right": 36,
+      "textLeft": 32,
+      "textRight": 36,
+      "fullBleed": false,
+      "footer": true,
+      "hero": false,
+      "continues": false,
+      "pinned": false
+     }
+    ],
+    "gaps": [],
+    "h1s": [
+     {
+      "text": "EL SABOR QUE TE REÚNE",
+      "size": 38,
+      "top": 404,
+      "firstScreen": true
+     }
+    ],
+    "edgeText": [],
+    "edges": [
+     {
+      "x": 32,
+      "n": 10
+     },
+     {
+      "x": 57,
+      "n": 3
+     },
+     {
+      "x": 298,
+      "n": 3
+     },
+     {
+      "x": 540,
+      "n": 3
+     },
+     {
+      "x": 169,
+      "n": 1
+     },
+     {
+      "x": 256,
+      "n": 1
+     }
+    ],
+    "leftBlocks": 21,
+    "bodySize": 16,
+    "stage": false,
+    "explains": true,
+    "slivers": [],
+    "voidShare": 0,
+    "voidBox": null
+   },
+   "app": null,
+   "consoleErrors": []
+  },
+  {
+   "width": 390,
+   "height": 844,
+   "load": "load",
+   "screens": 8,
+   "filled": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "motion": {
+    "elements": 41,
+    "css": 34,
+    "transitions": 7,
+    "scripted": 0,
+    "videos": 0,
+    "playingVideos": 0
+   },
+   "metrics": {
+    "viewport": {
+     "w": 390,
+     "h": 844
+    },
+    "page": {
+     "height": 6266,
+     "screens": 7.4,
+     "words": 570,
+     "img": 10,
+     "video": 0,
+     "canvas": 0,
+     "svg": 35,
+     "sections": 6,
+     "horizontalOverflow": 0,
+     "overflowCulprits": [],
+     "uiFragments": 0,
+     "uiAbuse": false,
+     "realPictures": 8,
+     "videoCount": 0,
+     "uiPictures": 0,
+     "pictureSamples": [
+      "landing-background.png",
+      "62",
+      "photo-1553979459-d2229ba7433b?w=500&h=400&fit=cr",
+      "63",
+      "photo-1550547660-d9450f859349?w=500&h=400&fit=cr",
+      "photo-1571091718767-18b5b1457add?w=500&h=400&fit",
+      "64",
+      "story-bello.png"
+     ],
+     "blendText": 0,
+     "sideScrollers": 1,
+     "brokenImages": [],
+     "emoji": [],
+     "videosNoPoster": 0
+    },
+    "hero": {
+     "text": "EL SABOR QUE TE REÚNE",
+     "words": 5,
+     "chars": 21,
+     "lines": 2,
+     "size": 36.7,
+     "vw": 9.4,
+     "font": "Antry Sans Bold",
+     "weight": 400,
+     "tracking": 0.005,
+     "leading": 1.08,
+     "upper": true,
+     "italic": false,
+     "mono": false,
+     "align": "left",
+     "position": "center",
+     "widthRatio": 0.9,
+     "top": 322,
+     "gradientText": true,
+     "tag": "h1",
+     "kind": "heading"
+    },
+    "h1": {
+     "text": "EL SABOR QUE TE REÚNE",
+     "words": 5,
+     "lines": 2,
+     "size": 36,
+     "font": "Antry Sans Bold"
+    },
+    "headings": [
+     {
+      "text": "EL SABOR QUE TE REÚNE",
+      "words": 5,
+      "chars": 21,
+      "lines": 2,
+      "size": 36.7,
+      "vw": 9.4,
+      "font": "Antry Sans Bold",
+      "weight": 400,
+      "tracking": 0.005,
+      "leading": 1.08,
+      "upper": true,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "center",
+      "widthRatio": 0.9,
+      "top": 322,
+      "gradientText": true,
+      "tag": "h1",
+      "kind": "heading"
+     },
+     {
+      "text": "4.9",
+      "words": 1,
+      "chars": 3,
+      "lines": 1,
+      "size": 24,
+      "vw": 6.2,
+      "font": "Barlow Condensed",
+      "weight": 900,
+      "tracking": 0,
+      "leading": 1.33,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "left",
+      "widthRatio": 0.19,
+      "top": 540,
+      "gradientText": true,
+      "tag": "div",
+      "kind": "heading"
+     },
+     {
+      "text": "200+",
+      "words": 1,
+      "chars": 4,
+      "lines": 1,
+      "size": 24,
+      "vw": 6.2,
+      "font": "Barlow Condensed",
+      "weight": 900,
+      "tracking": 0,
+      "leading": 1.33,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "left",
+      "widthRatio": 0.13,
+      "top": 540,
+      "gradientText": true,
+      "tag": "div",
+      "kind": "heading"
+     },
+     {
+      "text": "10+",
+      "words": 1,
+      "chars": 3,
+      "lines": 1,
+      "size": 24,
+      "vw": 6.2,
+      "font": "Barlow Condensed",
+      "weight": 900,
+      "tracking": 0,
+      "leading": 1.33,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "center",
+      "widthRatio": 0.08,
+      "top": 540,
+      "gradientText": true,
+      "tag": "div",
+      "kind": "heading"
+     },
+     {
+      "text": "Todo lo que preparamos",
+      "words": 4,
+      "chars": 22,
+      "lines": 1,
+      "size": 32,
+      "vw": 8.2,
+      "font": "Antry Sans Bold",
+      "weight": 400,
+      "tracking": 0.005,
+      "leading": 1.5,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "center",
+      "widthRatio": 0.9,
+      "top": 1252,
+      "tag": "h2",
+      "kind": "heading"
+     },
+     {
+      "text": "¿Cómo funciona?",
+      "words": 2,
+      "chars": 15,
+      "lines": 1,
+      "size": 32,
+      "vw": 8.2,
+      "font": "Antry Sans Bold",
+      "weight": 400,
+      "tracking": 0.005,
+      "leading": 1.5,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "center",
+      "widthRatio": 0.9,
+      "top": 2060,
+      "tag": "h2",
+      "kind": "heading"
+     },
+     {
+      "text": "01",
+      "words": 1,
+      "chars": 2,
+      "lines": 1,
+      "size": 48,
+      "vw": 12.3,
+      "font": "Barlow Condensed",
+      "weight": 900,
+      "tracking": 0,
+      "leading": 1,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "center",
+      "widthRatio": 0.77,
+      "top": 2173,
+      "tag": "div",
+      "kind": "heading"
+     },
+     {
+      "text": "02",
+      "words": 1,
+      "chars": 2,
+      "lines": 1,
+      "size": 48,
+      "vw": 12.3,
+      "font": "Barlow Condensed",
+      "weight": 900,
+      "tracking": 0,
+      "leading": 1,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "center",
+      "widthRatio": 0.77,
+      "top": 2389,
+      "tag": "div",
+      "kind": "heading"
+     },
+     {
+      "text": "03",
+      "words": 1,
+      "chars": 2,
+      "lines": 1,
+      "size": 48,
+      "vw": 12.3,
+      "font": "Barlow Condensed",
+      "weight": 900,
+      "tracking": 0,
+      "leading": 1,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "center",
+      "widthRatio": 0.77,
+      "top": 2604,
+      "tag": "div",
+      "kind": "heading"
+     },
+     {
+      "text": "Más que un restaurante, somos el parche",
+      "words": 7,
+      "chars": 39,
+      "lines": 2,
+      "size": 28.8,
+      "vw": 7.4,
+      "font": "Antry Sans Bold",
+      "weight": 400,
+      "tracking": 0.005,
+      "leading": 1.1,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "center",
+      "widthRatio": 0.9,
+      "top": 2947,
+      "gradientText": true,
+      "tag": "h2",
+      "kind": "heading"
+     },
+     {
+      "text": "¿Listo para pedir?",
+      "words": 3,
+      "chars": 18,
+      "lines": 1,
+      "size": 32,
+      "vw": 8.2,
+      "font": "Antry Sans Bold",
+      "weight": 400,
+      "tracking": 0.005,
+      "leading": 1.5,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "center",
+      "position": "center",
+      "widthRatio": 0.9,
+      "top": 5004,
+      "tag": "h2",
+      "kind": "heading"
+     }
+    ],
+    "headingSummary": {
+     "count": 11,
+     "maxLines": 2,
+     "over2Lines": 0,
+     "statements": 0,
+     "centered": 1,
+     "medianWords": 1,
+     "mixedFontHeadings": 0
+    },
+    "type": {
+     "families": [
+      {
+       "family": "Outfit",
+       "share": 0.85,
+       "mono": false
+      },
+      {
+       "family": "Barlow Condensed",
+       "share": 0.09,
+       "mono": false
+      },
+      {
+       "family": "Antry Sans Bold",
+       "share": 0.06,
+       "mono": false
+      },
+      {
+       "family": "Roboto Condensed",
+       "share": 0,
+       "mono": false
+      },
+      {
+       "family": "League Spartan",
+       "share": 0,
+       "mono": false
+      }
+     ],
+     "familyCount": 5,
+     "sizes": [
+      11,
+      12,
+      14,
+      15,
+      16,
+      18,
+      20,
+      24,
+      29,
+      32,
+      36,
+      37,
+      48
+     ],
+     "sizeCount": 13,
+     "notLoaded": [
+      "Antry Sans Bold"
+     ],
+     "body": {
+      "font": "Outfit",
+      "size": 12,
+      "leading": 1.63,
+      "weight": 400,
+      "tracking": 0,
+      "contrast": null
+     },
+     "measureChars": 44,
+     "max": {
+      "size": 48,
+      "vw": 12.3,
+      "font": "Barlow Condensed",
+      "text": "01"
+     },
+     "monoShare": 0,
+     "monoProseShare": 0,
+     "monoFamilies": [],
+     "monoSamples": [],
+     "microLabels": 2,
+     "microLabelShare": 0.008,
+     "microSamples": [
+      "Nuestro Menú",
+      "Nuestra Historia"
+     ],
+     "upperShare": 0.03,
+     "centerShare": 0.42,
+     "smallText": 11
+    },
+    "eyebrows": [
+     {
+      "text": "Desde 2013 en Bello, Antioquia",
+      "above": "EL SABOR QUE TE REÚNE",
+      "upper": false,
+      "tracked": false,
+      "mono": false,
+      "pill": true,
+      "size": 12,
+      "top": 275
+     },
+     {
+      "text": "Nuestro Menú",
+      "above": "Todo lo que preparamos",
+      "upper": true,
+      "tracked": true,
+      "mono": false,
+      "pill": true,
+      "size": 14,
+      "top": 1215
+     },
+     {
+      "text": "Nuestra Historia",
+      "above": "Más que un restaurante, somos el parche",
+      "upper": true,
+      "tracked": true,
+      "mono": false,
+      "pill": true,
+      "size": 12,
+      "top": 2903
+     }
+    ],
+    "numbered": [
+     {
+      "text": "01",
+      "size": 48,
+      "top": 2173
+     },
+     {
+      "text": "02",
+      "size": 48,
+      "top": 2389
+     },
+     {
+      "text": "03",
+      "size": 48,
+      "top": 2604
+     }
+    ],
+    "color": {
+     "bodyBg": "#f4eedc",
+     "bodyBgHsl": {
+      "h": 45,
+      "s": 0.52,
+      "l": 0.91
+     },
+     "dark": false,
+     "sectionBgs": [
+      {
+       "color": "#faf4e8",
+       "top": 0,
+       "hsl": {
+        "h": 40,
+        "s": 0.64,
+        "l": 0.95
+       }
+      },
+      {
+       "color": "#080d0f",
+       "top": 0,
+       "hsl": {
+        "h": 197,
+        "s": 0.3,
+        "l": 0.05
+       }
+      },
+      {
+       "color": "#191512",
+       "top": 1996,
+       "hsl": {
+        "h": 26,
+        "s": 0.16,
+        "l": 0.08
+       }
+      },
+      {
+       "color": "#17130d",
+       "top": 4940,
+       "hsl": {
+        "h": 36,
+        "s": 0.28,
+        "l": 0.07
+       }
+      }
+     ],
+     "textColors": [
+      {
+       "color": "#ffffff",
+       "share": 0.4
+      },
+      {
+       "color": "#62594d",
+       "share": 0.26
+      },
+      {
+       "color": "#faf3e0",
+       "share": 0.07
+      },
+      {
+       "color": "#18140a",
+       "share": 0.04
+      },
+      {
+       "color": "#71695d",
+       "share": 0.03
+      }
+     ],
+     "button": {
+      "bg": "#b68c1c",
+      "hsl": {
+       "h": 44,
+       "s": 0.73,
+       "l": 0.41
+      },
+      "fg": "#ffffff"
+     },
+     "lowContrast": [
+      {
+       "text": "Nuestra Historia",
+       "ratio": 2.8,
+       "need": 4.5,
+       "size": 12,
+       "fg": "#b68c1c",
+       "bg": "#faf4e8"
+      },
+      {
+       "text": "Todos",
+       "ratio": 3.1,
+       "need": 4.5,
+       "size": 14,
+       "fg": "#ffffff",
+       "bg": "#b68c1c"
+      },
+      {
+       "text": "Favorita",
+       "ratio": 3.1,
+       "need": 4.5,
+       "size": 12,
+       "fg": "#ffffff",
+       "bg": "#b68c1c"
+      },
+      {
+       "text": "+ Agregar",
+       "ratio": 3.1,
+       "need": 4.5,
+       "size": 14,
+       "fg": "#ffffff",
+       "bg": "#b68c1c"
+      },
+      {
+       "text": "+ Agregar",
+       "ratio": 3.1,
+       "need": 4.5,
+       "size": 14,
+       "fg": "#ffffff",
+       "bg": "#b68c1c"
+      }
+     ]
+    },
+    "buttons": {
+     "count": 16,
+     "inHero": 0,
+     "radius": "pill",
+     "height": 42,
+     "withShadow": 16,
+     "withGradient": 0,
+     "mono": 0,
+     "upper": 0,
+     "heroLabels": []
+    },
+    "surfaces": {
+     "shadowStatic": 36,
+     "shadowOverlay": 2,
+     "shadowSamples": [
+      "div.landing-reveal.landing-promo-card → rgba(43, 33, 18, 0.06) 0px 8px 24px 0px",
+      "div.landing-reveal.landing-promo-card → rgba(43, 33, 18, 0.06) 0px 8px 24px 0px",
+      "button.flex.flex-shrink-0 → rgba(182, 140, 28, 0.333) 0px 6px 16px 0px",
+      "button.flex.flex-shrink-0 → rgba(0, 0, 0, 0.04) 0px 1px 2px 0px"
+     ],
+     "gradients": 3,
+     "scrims": 1,
+     "gradientSamples": [
+      "div.landing-story-badge.absolute → linear-gradient(135deg, rgb(213, 168, 46) 0%, rgb(168, 121, 18) 100%)",
+      "section#pedidos.landing-cta.py-16 → radial-gradient(82% 58% at 50% 100%, rgba(182, 140, 28, 0.14), rgba(0, 0, 0, 0) 100%), none",
+      "footer#contacto.landing-footer.pt-14 → radial-gradient(82% 58% at 50% 0%, rgba(182, 140, 28, 0.14), rgba(0, 0, 0, 0) 100%), radial-gradient(at 10% 35"
+     ],
+     "gradientText": 6,
+     "hairlines": 2,
+     "hairlineSamples": [
+      "div.grid.grid-cols-1 350px",
+      "div.mt-3.pt-3 316px"
+     ],
+     "outlinedBoxes": 13,
+     "dashed": 0,
+     "blurred": 0,
+     "roundedBoxes": 20,
+     "boxRadius": 16,
+     "squareMedia": 1,
+     "roundedMedia": 1,
+     "mediaRadius": 24,
+     "textShadow": 4,
+     "cardRows": [
+      {
+       "count": 6,
+       "iconTopped": false,
+       "rounded": true,
+       "top": 1492
+      },
+      {
+       "count": 3,
+       "iconTopped": true,
+       "rounded": true,
+       "top": 2148
+      },
+      {
+       "count": 3,
+       "iconTopped": true,
+       "rounded": true,
+       "top": 3605
+      },
+      {
+       "count": 4,
+       "iconTopped": true,
+       "rounded": true,
+       "top": 4476
+      }
+     ]
+    },
+    "heroMedia": [
+     {
+      "type": "img",
+      "ratio": 1
+     }
+    ],
+    "nav": {
+     "links": 1,
+     "fixed": true,
+     "height": 80,
+     "floatingPill": false,
+     "blur": false
+    },
+    "fontsLoaded": [
+     "anton",
+     "barlow condensed",
+     "league spartan",
+     "outfit",
+     "roboto condensed"
+    ]
+   },
+   "layout": {
+    "viewport": {
+     "w": 390,
+     "h": 844
+    },
+    "pageH": 6266,
+    "margins": {
+     "left": 20,
+     "right": 20
+    },
+    "sections": [
+     {
+      "sel": "section#inicio.relative.min-h-screen",
+      "tag": "section",
+      "top": 0,
+      "height": 844,
+      "words": 31,
+      "media": 1,
+      "middle": 0,
+      "heading": {
+       "text": "EL SABOR QUE",
+       "size": 37,
+       "tag": "h1"
+      },
+      "left": 20,
+      "right": 33,
+      "textLeft": 20,
+      "textRight": 33,
+      "fullBleed": true,
+      "footer": false,
+      "hero": true,
+      "continues": false,
+      "pinned": false
+     },
+     {
+      "sel": "section.py-6.px-5",
+      "tag": "section",
+      "top": 844,
+      "height": 316,
+      "words": 25,
+      "media": 0,
+      "middle": 0,
+      "heading": null,
+      "left": 105,
+      "right": 64,
+      "textLeft": 105,
+      "textRight": 64,
+      "fullBleed": false,
+      "footer": false,
+      "hero": false,
+      "continues": false,
+      "pinned": false
+     },
+     {
+      "sel": "section#menu.py-12.sm:py-20",
+      "tag": "section",
+      "top": 1160,
+      "height": 836,
+      "words": 28,
+      "media": 6,
+      "middle": 557,
+      "heading": {
+       "text": "Todo lo que",
+       "size": 32,
+       "tag": "h2"
+      },
+      "left": 20,
+      "right": 0,
+      "textLeft": 20,
+      "textRight": 32,
+      "fullBleed": false,
+      "footer": false,
+      "hero": false,
+      "continues": false,
+      "pinned": false
+     },
+     {
+      "sel": "section.py-16.sm:py-24",
+      "tag": "section",
+      "top": 1996,
+      "height": 843,
+      "words": 35,
+      "media": 0,
+      "middle": 34,
+      "heading": {
+       "text": "01",
+       "size": 48,
+       "tag": "div"
+      },
+      "left": 20,
+      "right": 47,
+      "textLeft": 20,
+      "textRight": 129,
+      "fullBleed": false,
+      "footer": false,
+      "hero": false,
+      "continues": false,
+      "pinned": false
+     },
+     {
+      "sel": "section#nosotros.py-16.sm:py-24",
+      "tag": "section",
+      "top": 2839,
+      "height": 2101,
+      "words": 173,
+      "media": 1,
+      "middle": 0,
+      "heading": {
+       "text": "Más que un restaurante,",
+       "size": 29,
+       "tag": "h2"
+      },
+      "left": 20,
+      "right": 22,
+      "textLeft": 20,
+      "textRight": 29,
+      "fullBleed": false,
+      "footer": false,
+      "hero": false,
+      "continues": false,
+      "pinned": false
+     },
+     {
+      "sel": "section#pedidos.landing-cta.py-16",
+      "tag": "section",
+      "top": 4940,
+      "height": 328,
+      "words": 18,
+      "media": 0,
+      "middle": 0,
+      "heading": {
+       "text": "¿Listo para",
+       "size": 32,
+       "tag": "h2"
+      },
+      "left": 38,
+      "right": 38,
+      "textLeft": 38,
+      "textRight": 38,
+      "fullBleed": false,
+      "footer": false,
+      "hero": false,
+      "continues": false,
+      "pinned": false
+     },
+     {
+      "sel": "footer#contacto.landing-footer.pt-14",
+      "tag": "footer",
+      "top": 5268,
+      "height": 954,
+      "words": 48,
+      "media": 0,
+      "middle": 0,
+      "heading": {
+       "text": "Contacto",
+       "size": 16,
+       "tag": "h4"
+      },
+      "left": 20,
+      "right": 37,
+      "textLeft": 20,
+      "textRight": 37,
+      "fullBleed": false,
+      "footer": true,
+      "hero": false,
+      "continues": false,
+      "pinned": false
+     }
+    ],
+    "gaps": [],
+    "h1s": [
+     {
+      "text": "EL SABOR QUE TE REÚNE",
+      "size": 36,
+      "top": 322,
+      "firstScreen": true
+     }
+    ],
+    "edgeText": [],
+    "edges": [
+     {
+      "x": 20,
+      "n": 10
+     },
+     {
+      "x": 45,
+      "n": 9
+     },
+     {
+      "x": 115,
+      "n": 1
+     },
+     {
+      "x": 175,
+      "n": 1
+     }
+    ],
+    "leftBlocks": 21,
+    "bodySize": 16,
+    "stage": false,
+    "explains": true,
+    "slivers": [],
+    "voidShare": 0,
+    "voidBox": null
+   },
+   "app": null,
+   "consoleErrors": []
+  }
+ ],
+ "findings": [
+  {
+   "level": "FAIL",
+   "id": "eyebrow",
+   "width": 1440,
+   "message": "3 eyebrow/kicker label(s) above headings: \"Desde 2013 en Bello, Antioquia\" (pill) above \"EL SABOR QUE TE REÚNE\"; \"Nuestro Menú\" (pill) above \"Todo lo que preparamos\"; \"Nuestra Historia\" (pill) above \"Más que un restaurante, somos el parche\"",
+   "fix": "Delete them. If the label carried real information, fold it into the headline or the supporting sentence.",
+   "alsoAt": [
+    768,
+    390
+   ]
+  },
+  {
+   "level": "FAIL",
+   "id": "numbering",
+   "width": 1440,
+   "message": "Decorative index numbers: \"01\", \"02\", \"03\"",
+   "fix": "Remove them. If order truly matters, write it into the words (\"First, …\") or use a real <ol>.",
+   "alsoAt": [
+    768,
+    390
+   ]
+  },
+  {
+   "level": "WARN",
+   "id": "micro-label",
+   "width": 1440,
+   "message": "2 tiny uppercase letter-spaced label(s): \"Nuestro Menú\", \"Nuestra Historia\"",
+   "fix": "Prefer sentence case at body size.",
+   "alsoAt": [
+    768,
+    390
+   ]
+  },
+  {
+   "level": "FAIL",
+   "id": "gradient",
+   "width": 1440,
+   "message": "2 gradient fill(s): section#pedidos.landing-cta.py-16 → radial-gradient(82% 58% at 50% 100%, rgba(182, 140, 28, 0.14), rgba(0, 0, 0, 0) 100%), none | footer#contacto.landing-footer.pt-14 → radial-gradient(82% 58% at 50% 0%, rgba(182, 140, 28, 0.14), rgba(0, 0, 0, 0) 100%), radial-gradient(at 10% 35",
+   "fix": "Use a flat colour or a real image. The only gradient allowed by default is a neutral scrim over a photo for legibility.",
+   "alsoAt": [
+    768,
+    390
+   ]
+  },
+  {
+   "level": "FAIL",
+   "id": "gradient-text",
+   "width": 1440,
+   "message": "6 gradient-filled text element(s).",
+   "fix": "Solid colour text.",
+   "alsoAt": [
+    768,
+    390
+   ]
+  },
+  {
+   "level": "FAIL",
+   "id": "shadow",
+   "width": 1440,
+   "message": "35 box-shadow(s) on elements at rest: div.landing-reveal.landing-promo-card → rgba(43, 33, 18, 0.06) 0px 8px 24px 0px | div.landing-reveal.landing-promo-card → rgba(43, 33, 18, 0.06) 0px 8px 24px 0px | button.flex.flex-shrink-0 → rgba(182, 140, 28, 0.333) 0px 6px 16px 0px",
+   "fix": "Remove. Separate surfaces with a tone step or space. Shadows are for things that really float (menus, dialogs, sticky bars).",
+   "alsoAt": [
+    768,
+    390
+   ]
+  },
+  {
+   "level": "FAIL",
+   "id": "text-shadow",
+   "width": 1440,
+   "message": "4 text-shadow(s).",
+   "fix": "Remove; fix legibility with a scrim or a different crop.",
+   "alsoAt": [
+    768,
+    390
+   ]
+  },
+  {
+   "level": "FAIL",
+   "id": "button-fx",
+   "width": 1440,
+   "message": "Buttons with shadow/glow.",
+   "fix": "Flat fill, one colour.",
+   "alsoAt": [
+    768,
+    390
+   ]
+  },
+  {
+   "level": "FAIL",
+   "id": "hairline",
+   "width": 1440,
+   "message": "2 thin rule(s)/divider line(s): div.grid.grid-cols-1 1280px | div.mt-3.pt-3 256px",
+   "fix": "Delete. Separate with space, a tone change, or scale. Lines are only for real tables and form fields.",
+   "alsoAt": [
+    768,
+    390
+   ]
+  },
+  {
+   "level": "FAIL",
+   "id": "outlined-box",
+   "width": 1440,
+   "message": "13 boxes drawn with a 1px outline.",
+   "fix": "Define a surface by its fill (one tone step from the page) or leave the content unboxed.",
+   "alsoAt": [
+    768,
+    390
+   ]
+  },
+  {
+   "level": "FAIL",
+   "id": "icon-cards",
+   "width": 1440,
+   "message": "3 row(s) of identical cards each topped with a small icon (3, 3, 4 cards).",
+   "fix": "Replace with one composed section from the direction: a narrative split, a list set in large type, or real imagery per item.",
+   "alsoAt": [
+    768,
+    390
+   ]
+  },
+  {
+   "level": "WARN",
+   "id": "palette-cream",
+   "width": 1440,
+   "message": "Yellow-cream background (page background #f4eedc, section #faf4e8, text #faf3e0).",
+   "fix": "Use the drawn palette. If you want warmth, take a low-chroma stone or bone, not a yellow cream.",
+   "alsoAt": [
+    768,
+    390
+   ]
+  },
+  {
+   "level": "WARN",
+   "id": "contrast",
+   "width": 1440,
+   "message": "Low-contrast text: \"Nuestra Historia\" 2.8:1 needs 4.5:1; \"Todos\" 3.1:1 needs 4.5:1",
+   "fix": "Darken or lighten the text colour.",
+   "alsoAt": [
+    768,
+    390
+   ]
+  },
+  {
+   "level": "WARN",
+   "id": "font-count",
+   "width": 1440,
+   "message": "3 typefaces in use (Outfit, Barlow Condensed, Antry Sans Bold).",
+   "fix": "Two at most.",
+   "alsoAt": [
+    768,
+    390
+   ]
+  },
+  {
+   "level": "WARN",
+   "id": "font-fallback",
+   "width": 1440,
+   "message": "Typeface(s) declared but not loaded, so a fallback is rendering: Antry Sans Bold",
+   "fix": "Fix the font URL / family name, or the screenshots you are judging are not the design.",
+   "alsoAt": [
+    768,
+    390
+   ]
+  },
+  {
+   "level": "WARN",
+   "id": "size-count",
+   "width": 1440,
+   "message": "11 different font sizes (12, 14, 15, 16, 18, 20, 24, 48, 56, 72, 73).",
+   "fix": "A page needs about five: display, heading, lead, body, small.",
+   "alsoAt": [
+    768,
+    390
+   ]
+  },
+  {
+   "level": "FAIL",
+   "id": "body-size",
+   "width": 1440,
+   "message": "Body text is 12px (the size most of the running text is set in).",
+   "fix": "Body copy 16–20px. Map small sizes from blueprints onto your body step.",
+   "alsoAt": [
+    768,
+    390
+   ]
+  },
+  {
+   "level": "WARN",
+   "id": "no-footage",
+   "width": 1440,
+   "message": "No video anywhere on the page.",
+   "fix": "Look for one honest clip with scripts/assets.mjs --video (the place, the material, the process) and use it as a muted loop with a poster frame. Defend its absence only if no clip fits the subject."
+  },
+  {
+   "level": "FAIL",
+   "id": "small-text",
+   "width": 1440,
+   "message": "11 text blocks under 13px.",
+   "fix": "Nothing meant to be read goes below 13px.",
+   "alsoAt": [
+    768,
+    390
+   ]
+  },
+  {
+   "level": "WARN",
+   "id": "dev-server",
+   "width": 1440,
+   "message": "This page is served by a development server (Vite, webpack or Next in dev mode).",
+   "fix": "Run the last gate on the production build too (vite build && vite preview, next build && next start, or the built index.html): minifiers and bundlers change the CSS a visitor receives.",
+   "alsoAt": [
+    768,
+    390
+   ]
+  },
+  {
+   "level": "WARN",
+   "id": "off-centre",
+   "width": 1440,
+   "message": "The margins differ: 80px on the left, 112px on the right, at 1440px.",
+   "fix": "Put the navigation and the content on one pair of margins; check for padding on one side only, a scrollbar gutter, or a header on another inset than the page."
+  },
+  {
+   "level": "WARN",
+   "id": "first-action",
+   "width": 390,
+   "message": "No visible button in the first phone screen.",
+   "fix": "On a phone the first screen still holds the headline, the supporting sentence and the action; move navigation into one row or a menu so it does not push them down."
+  },
+  {
+   "level": "WARN",
+   "id": "side-scroll",
+   "width": 390,
+   "message": "1 row(s) scroll sideways with content past their edge.",
+   "fix": "Jurors and most visitors read a row cut at the edge as clipped, not as scrollable. Wrap it onto more lines, or end it inside the grid."
+  }
+ ],
+ "images": [
+  {
+   "viewport": "desktop",
+   "width": 1440,
+   "fold": "C:\\Users\\lkari\\Documents\\Mini_burguer\\.taste-skill\\before\\desktop-fold.jpg",
+   "pages": [
+    "C:\\Users\\lkari\\Documents\\Mini_burguer\\.taste-skill\\before\\desktop-page-01.jpg",
+    "C:\\Users\\lkari\\Documents\\Mini_burguer\\.taste-skill\\before\\desktop-page-02.jpg"
+   ],
+   "film": []
+  },
+  {
+   "viewport": "tablet",
+   "width": 768,
+   "fold": "C:\\Users\\lkari\\Documents\\Mini_burguer\\.taste-skill\\before\\tablet-fold.jpg",
+   "pages": [
+    "C:\\Users\\lkari\\Documents\\Mini_burguer\\.taste-skill\\before\\tablet-page-01.jpg"
+   ],
+   "film": []
+  },
+  {
+   "viewport": "mobile",
+   "width": 390,
+   "fold": "C:\\Users\\lkari\\Documents\\Mini_burguer\\.taste-skill\\before\\mobile-fold.jpg",
+   "pages": [
+    "C:\\Users\\lkari\\Documents\\Mini_burguer\\.taste-skill\\before\\mobile-page-01.jpg"
+   ],
+   "film": []
+  }
+ ]
+}
