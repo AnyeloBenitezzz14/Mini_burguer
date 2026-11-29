@@ -36,7 +36,6 @@ export default function SiteHeader({
   // Over the home page's photo it starts transparent; elsewhere it is always solid
   const scrolled = !overlay || pastTop
   const TEXT = dark ? "#F0E8D6" : "#18140A"
-  const MUTED = dark ? "rgba(240,232,214,0.48)" : "rgba(24,20,10,0.5)"
   const BORDER = dark ? "rgba(240,232,214,0.07)" : "rgba(24,20,10,0.08)"
   const HDR_BG = scrolled ? (dark ? "rgba(19,17,14,0.96)" : "rgba(250,244,232,0.96)") : "transparent"
   const iconBackground = scrolled && !dark ? "#EEE1CA" : "rgb(238 225 202 / 12%)"
@@ -73,7 +72,7 @@ export default function SiteHeader({
               <div
                 className="landing-brand-subtitle"
                 style={{
-                  color: scrolled && !dark ? MUTED : "#fff",
+                  color: scrolled && !dark ? "#000" : "#fff",
                 }}
               >
                 MINI BURGUER

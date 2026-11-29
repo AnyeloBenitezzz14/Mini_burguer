@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { aboutIcon } from "@/features/landing/utils/aboutIcons"
-import { MENU_CATS, SODA_RE, allMenuProducts, beverageImage, isMegaGourmetWithToppings, sizeMl } from "@/features/menu/data/products"
+import { MENU_CATS, SODA_RE, TUNA_BURGER, allMenuProducts, beverageImage, isMegaGourmetWithToppings, sizeMl } from "@/features/menu/data/products"
 import arepaMixtaImg from "@/imports/arepa-mixta.png"
 import megaTraditionalImg from "@/imports/megatradicional.jpg"
 import { visiblePaginationPages } from "@/features/menu/utils/pagination"
@@ -10,6 +10,24 @@ import { C } from "@/shared/styles/theme"
 import type { Product } from "@/shared/types"
 import { fmt, normalizeName } from "@/shared/utils/format"
 import { STORE_HOURS_LABEL, isStoreOpen, nextOpeningLabel } from "@/shared/utils/storeHours"
+
+const productPhotoFraming = new Map([
+  ["hamburguesas/doble", "inset-0 w-full origin-[center_52%] scale-[1.4] object-cover"],
+  ["hamburguesas/triple", "inset-0 w-full origin-[center_53%] scale-[1.4] object-cover"],
+  ["hamburguesas/pollo", "inset-0 w-full origin-[center_56%] scale-[1.4] object-cover"],
+  ["hamburguesas/mixta", "inset-0 w-full origin-[center_54%] scale-[1.18] object-cover"],
+  ["perras/super perra", "inset-0 w-full object-cover"],
+  ["perras/gran perra", "inset-0 w-full object-cover"],
+  ["perros/gran perro", "inset-0 w-full scale-105 object-fill"],
+  ["salchipapas/salchipapa especial", "inset-0 w-full object-cover"],
+  ["salchipapas/salchipapa mega", "inset-y-0 -left-[4%] w-[108%] max-w-none scale-x-[0.926] object-cover"],
+])
+
+function productPhotoClass(product: Product) {
+  if (product.img === TUNA_BURGER.img) return "inset-0 w-full object-cover object-[center_70%]"
+  const name = normalizeName(product.name).replace(/^hamburguesa (?:de )?/, "")
+  return productPhotoFraming.get(`${product.cat}/${name}`) ?? "inset-0 w-full object-fill"
+}
 
 // ── Product Catalog Grid (shared, landing + client) ────────────────────────────
 export default function ProductCatalog({
@@ -300,8 +318,8 @@ export default function ProductCatalog({
             }}
               onClick={() => openProduct(p)}
           >
-            <div className="relative aspect-[1312/1199] w-full">
-              {p.img && <img src={p.img} alt={p.name} className="absolute inset-0 h-full w-full object-fill" />}
+            <div className="relative aspect-[1312/1199] w-full overflow-hidden">
+              {p.img && <img src={p.img} alt={p.name} className={`absolute h-full ${productPhotoClass(p)}`} />}
             </div>
             <div
               className={compact ? "px-2 py-1.5" : "px-3 py-2.5"}

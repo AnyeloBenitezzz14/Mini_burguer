@@ -995,6 +995,25 @@ select {
     linear-gradient(180deg, #17130D 15%, #0E0C09 100%);
 }
 
+.landing-footer-motto {
+  color: var(--landing-gold, var(--brand-gold));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .landing-footer-motto {
+    background: linear-gradient(105deg, var(--landing-gold, var(--brand-gold)) 44%, #FFF3AA 50%, var(--landing-gold, var(--brand-gold)) 56%);
+    background-size: 250% 100%;
+    background-clip: text;
+    color: transparent;
+    animation: landing-footer-motto-shine 6s linear infinite;
+  }
+}
+
+@keyframes landing-footer-motto-shine {
+  0% { background-position: 100% 50%; }
+  45%, 100% { background-position: 0% 50%; }
+}
+
 .landing-footer {
   background: #0E0C09;
 }

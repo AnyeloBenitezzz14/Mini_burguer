@@ -1,5 +1,10 @@
 import { useEffect, useState } from "react"
 import landingBackgroundImg from "@/imports/landing-background.jpg"
+import hotDogHeroImg from "@/imports/landing-perro.jpg"
+import salchipapaHeroImg from "@/imports/landing-salchipapa.jpg"
+import chuzoHeroImg from "@/imports/landing-chuzo.jpg"
+import arepasHeroImg from "@/imports/landing-arepas.jpg"
+import pataconHeroImg from "@/imports/landing-patacon.jpg"
 import storyBelloImg from "@/imports/story-bello.jpg"
 import deliveryIcon from "@/imports/icono-domicilios.png"
 import marinatedOnionIcon from "@/imports/icono-cebolla-marinada.png"
@@ -17,6 +22,15 @@ import SiteHeader from "@/shared/components/SiteHeader"
 import { Ico } from "@/shared/components/icons"
 import { C, WA } from "@/shared/styles/theme"
 import type { CartItem, Product } from "@/shared/types"
+
+const heroSlides = [
+  { src: landingBackgroundImg, label: "Hamburguesas", position: "62% 65%" },
+  { src: hotDogHeroImg, label: "Perro caliente", position: "50% 75%" },
+  { src: salchipapaHeroImg, label: "Salchipapa Mega Tradicional", position: "50% 78%" },
+  { src: chuzoHeroImg, label: "Chuzo de pollo", position: "50% 82%" },
+  { src: arepasHeroImg, label: "Arepas rellenas", position: "50% 78%" },
+  { src: pataconHeroImg, label: "Patacón mixto", position: "50% 78%" },
+]
 
 export default function LandingPage({
   account,
@@ -38,6 +52,14 @@ export default function LandingPage({
 }) {
   const [cartNotice, showCartNotice] = useCartNotice()
   const [dark, setDark] = useState(false)
+  const [heroSlide, setHeroSlide] = useState(0)
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
+    const timer = window.setInterval(() => {
+      setHeroSlide((current) => (current + 1) % heroSlides.length)
+    }, 6500)
+    return () => window.clearInterval(timer)
+  }, [])
   const [waBubble, setWaBubble] = useState(true)
   const [addProduct, setAddProduct] = useState<Product | null>(null)
   const BG = dark ? "#13110E" : "#FAF4E8"
@@ -118,12 +140,20 @@ export default function LandingPage({
         id="inicio"
         className="relative min-h-screen flex items-center overflow-hidden bg-[#080d0f]"
       >
-        <img
-          src={landingBackgroundImg}
-          alt="Burger artesanal"
-          className="absolute inset-0 w-full h-full object-cover"
-          style={{ objectPosition: "center 65%" }}
-        />
+        {heroSlides.map(({ src, label, position }, index) => (
+          <div
+            key={src}
+            aria-hidden={heroSlide !== index}
+            className={`absolute inset-0 bg-[#120F0D] transition-opacity duration-1000 motion-reduce:transition-none ${heroSlide === index ? "opacity-100" : "opacity-0"}`}
+          >
+            <img
+              src={src}
+              alt={label}
+              className="absolute inset-0 h-full w-full object-cover"
+              style={{ objectPosition: position }}
+            />
+          </div>
+        ))}
         <div
           className="absolute inset-0"
           style={{
@@ -210,11 +240,11 @@ export default function LandingPage({
           >
             <div
               className="flex size-12 shrink-0 items-center justify-center rounded-full"
-              style={{ background: dark ? "#412B23" : "#E8C5B8", color: C.red }}
+              style={{ background: "#34201A" }}
             >
               <span
                 aria-hidden="true"
-                className="size-8 bg-[linear-gradient(150deg,#C52C2C_15%,#F2BC24_85%)]"
+                className="size-8 bg-[linear-gradient(150deg,#F55B49_15%,#FFD65C_85%)]"
                 style={{ mask: `url("${deliveryIcon}") center / contain no-repeat` }}
               />
             </div>
@@ -240,7 +270,7 @@ export default function LandingPage({
           >
             <div
               className="flex size-12 shrink-0 items-center justify-center rounded-full"
-              style={{ background: dark ? "#41331D" : "#E6D19E", color: "#805F0B" }}
+              style={{ background: "#352817" }}
             >
               <img src={marinatedOnionIcon} alt="" className="size-8 object-contain" />
             </div>
@@ -444,7 +474,7 @@ export default function LandingPage({
               </p>
             </div>
             <div className="landing-story-media relative">
-              <div className="landing-story-frame relative ml-auto aspect-[3/2] w-full max-w-[640px] overflow-hidden rounded-3xl">
+              <div className="landing-story-frame group relative ml-auto aspect-[3/2] w-full max-w-[640px] overflow-hidden rounded-3xl">
                 <img
                   data-reveal
                   src={storyBelloImg}
@@ -464,6 +494,27 @@ export default function LandingPage({
                     Fundados en Bello
                   </div>
                 </div>
+                <a
+                  href="https://www.google.com/maps/search/?api=1&query=Cra.%2058A%20%2342C-28%2C%20Bello%2C%20Antioquia"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="absolute inset-0 z-10 flex items-center justify-center bg-black/25 transition-opacity focus-visible:opacity-100 pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100"
+                >
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FFFAEF] px-4 py-2 text-center text-sm font-bold text-[#352817] shadow-lg">
+                    <svg aria-hidden="true" viewBox="0 0 24 24" className="size-[18px] shrink-0 drop-shadow-[0_1px_2px_rgba(193,135,10,0.45)]">
+                      <defs>
+                        <linearGradient id="story-map-pin-gold" x1="0%" y1="0%" x2="100%" y2="100%">
+                          <stop stopColor="#A36506" />
+                          <stop offset="48%" stopColor="#FFE36D" />
+                          <stop offset="67%" stopColor="#F3BB23" />
+                          <stop offset="100%" stopColor="#A96A08" />
+                        </linearGradient>
+                      </defs>
+                      <path fill="url(#story-map-pin-gold)" fillRule="evenodd" d="M12 1.5a8.5 8.5 0 0 0-8.5 8.5c0 4.15 4.65 7.49 7.58 12a1.1 1.1 0 0 0 1.84 0c2.93-4.51 7.58-7.85 7.58-12A8.5 8.5 0 0 0 12 1.5Zm0 5a3.35 3.35 0 1 1 0 6.7 3.35 3.35 0 0 1 0-6.7Z" />
+                    </svg>
+                    Ver dirección en Google Maps
+                  </span>
+                </a>
               </div>
             </div>
           </div>
