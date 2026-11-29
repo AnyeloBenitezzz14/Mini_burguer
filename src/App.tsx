@@ -372,7 +372,7 @@ function AppRoutes() {
             items: cart
               .filter((item) => item.qty > 0)
               .map((item) => ({
-                producto: orderProductName(item.name),
+                producto: orderProductName(item),
                 cantidad: item.qty,
                 salsas: item.sauces || [],
                 // The kitchen reads what to leave out and the comment in the same note

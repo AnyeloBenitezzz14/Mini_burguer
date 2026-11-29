@@ -5,7 +5,7 @@ import type { CartItem } from "@/shared/types"
 export function addCartItem(items: CartItem[], item: CartItem): CartItem[] {
   const key = (i: CartItem) =>
     JSON.stringify([
-      i.name,
+      i.productId ?? i.name,
       [...(i.sauces ?? [])].sort(),
       [...(i.additions ?? [])].map((a) => `${a.name}x${a.qty}`).sort(),
       i.note?.trim() ?? "",

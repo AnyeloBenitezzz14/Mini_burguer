@@ -14,6 +14,7 @@ import { DELIVERY_ESTIMATE_ENDPOINT } from "@/features/checkout/services/deliver
 import { addCartItem, cartTotal, itemTotal } from "@/features/checkout/utils/cart"
 import AddToCartModal from "@/features/menu/components/AddToCartModal"
 import ProductCatalog from "@/features/menu/components/ProductCatalog"
+import { orderProductName } from "@/features/menu/services/menu.service"
 import VoucherInput from "@/features/orders/components/VoucherInput"
 import { APPROVAL_MIN, depositOf, needsDeposit } from "@/features/orders/utils/orders"
 import AddressLines from "@/shared/components/AddressLines"
@@ -336,7 +337,7 @@ export default function CheckoutPage({
           ? { ubicacion: { lat: geo.lat, lon: geo.lon } }
           : {}),
         items: cart.filter((item) => item.qty > 0).map((item) => ({
-          producto: item.name,
+          producto: orderProductName(item),
           cantidad: item.qty,
         })),
       },

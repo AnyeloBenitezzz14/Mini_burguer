@@ -154,7 +154,7 @@ export const GOURMET_AREPA: Product = {
   badge: "Gourmet",
 }
 
-export const MEGA_TRADITIONAL_NAME = "Salchipapa Mega Tradicional"
+export const MEGA_TRADITIONAL_NAME = "Salchipapa Mega"
 export const PERSONAL_GOURMET_NAME = "Salchipapa Mega"
 
 export const SALCHIPAPA_DETAILS = {
@@ -201,12 +201,15 @@ const BURGER_DETAILS = new Map([
   ["atun y queso", { price: 17500, filling: "atún y queso" }],
 ])
 
-export const burgerDetails = (name: string, topping = "Queso y tocineta") => {
-  const key = normalizeName(name)
+export const burgerMenuKey = (name: string) =>
+  normalizeName(name)
     .replace(/^hamburguesa (?:de )?/, "")
     .replace(/^mini (?:burguer|burger)$/, "mini")
     .replace(/^atun(?: con queso)?$/, "atun y queso")
     .replace(/^sencilla \(tamano tradicional\)$/, "sencilla")
+
+export const burgerDetails = (name: string, topping = "Queso y tocineta") => {
+  const key = burgerMenuKey(name)
   const details = BURGER_DETAILS.get(key)
   if (!details) return
   const singleTopping = details.singleToppingPrice && topping !== "Queso y tocineta"
@@ -218,9 +221,6 @@ export const burgerDetails = (name: string, topping = "Queso y tocineta") => {
     priceStr: fmt(price),
   }
 }
-
-export const isTunaBurgerName = (name: string) =>
-  /^(?:hamburguesa (?:de )?)?atun(?: (?:y|con) queso)?$/.test(normalizeName(name))
 
 export const TUNA_BURGER: Product = {
   id: -3,

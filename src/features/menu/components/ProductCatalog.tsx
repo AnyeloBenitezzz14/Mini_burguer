@@ -3,6 +3,7 @@ import { aboutIcon } from "@/features/landing/utils/aboutIcons"
 import { MENU_CATS, SODA_RE, TUNA_BURGER, allMenuProducts, beverageImage, isMegaGourmetWithToppings, sizeMl } from "@/features/menu/data/products"
 import arepaMixtaImg from "@/imports/arepa-mixta.png"
 import megaTraditionalImg from "@/imports/megatradicional.jpg"
+import personalGourmetImg from "@/imports/gourmet-personal.png"
 import { visiblePaginationPages } from "@/features/menu/utils/pagination"
 import { Ico } from "@/shared/components/icons"
 import { ITEMS_PER_PAGE } from "@/shared/constants"
@@ -20,11 +21,11 @@ const productPhotoFraming = new Map([
   ["perras/gran perra", "inset-0 w-full object-cover"],
   ["perros/gran perro", "inset-0 w-full scale-105 object-fill"],
   ["salchipapas/salchipapa especial", "inset-0 w-full object-cover"],
-  ["salchipapas/salchipapa mega", "inset-y-0 -left-[4%] w-[108%] max-w-none scale-x-[0.926] object-cover"],
 ])
 
 function productPhotoClass(product: Product) {
   if (product.img === TUNA_BURGER.img) return "inset-0 w-full object-cover object-[center_70%]"
+  if (product.img === personalGourmetImg) return "inset-y-0 -left-[4%] w-[108%] max-w-none scale-x-[0.926] object-cover"
   const name = normalizeName(product.name).replace(/^hamburguesa (?:de )?/, "")
   return productPhotoFraming.get(`${product.cat}/${name}`) ?? "inset-0 w-full object-fill"
 }

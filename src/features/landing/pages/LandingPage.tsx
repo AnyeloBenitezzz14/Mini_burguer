@@ -26,7 +26,7 @@ import type { CartItem, Product } from "@/shared/types"
 const heroSlides = [
   { src: landingBackgroundImg, label: "Hamburguesas", position: "62% 65%" },
   { src: hotDogHeroImg, label: "Perro caliente", position: "50% 75%" },
-  { src: salchipapaHeroImg, label: "Salchipapa Mega Tradicional", position: "50% 78%" },
+  { src: salchipapaHeroImg, label: "Salchipapa Mega", position: "50% 78%" },
   { src: chuzoHeroImg, label: "Chuzo de pollo", position: "50% 82%" },
   { src: arepasHeroImg, label: "Arepas rellenas", position: "50% 78%" },
   { src: pataconHeroImg, label: "Patacón mixto", position: "50% 78%" },
