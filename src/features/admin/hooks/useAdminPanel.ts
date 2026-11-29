@@ -2700,7 +2700,9 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
         sec === "cat-insumos" || sec === "cat-producto"
           ? "Activa"
           : "Activo"
-      newRow[config.statusIndex] = previousRow?.[config.statusIndex] ?? defaultStatus
+      // Only when the section didn't set its own (a production order starts «Recibido», not «Activo»: the server
+      // refuses an unknown production status)
+      newRow[config.statusIndex] = previousRow?.[config.statusIndex] ?? (newRow[config.statusIndex] || defaultStatus)
     }
     // Keep the backend id so the edit updates the same record
     const idIndex = syncIdIndex(sec)
