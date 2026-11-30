@@ -13,11 +13,7 @@ const LandingPage = lazy(() => import("@/features/landing/pages/LandingPage"))
 const LicensesPage = lazy(() => import("@/features/landing/pages/LicensesPage"))
 const GuestMenuPage = lazy(() => import("@/features/menu/pages/GuestMenuPage"))
 import { addCartItem, cleanCart, kitchenNote } from "@/features/checkout/utils/cart"
-<<<<<<< HEAD
-import { loadMenu, orderAdditionName, orderProductName, refreshCartProducts } from "@/features/menu/services/menu.service"
-=======
-import { hideUnverifiedMenu, loadMenu, refreshCartProducts } from "@/features/menu/services/menu.service"
->>>>>>> origin/develop
+import { hideUnverifiedMenu, loadMenu, orderAdditionName, orderProductName, refreshCartProducts } from "@/features/menu/services/menu.service"
 import { loadOrders, orderFromDb, refreshOrders, saveOrders } from "@/features/orders/services/orders.service"
 import { orderDbId } from "@/features/orders/utils/orders"
 const ProfilePage = lazy(() => import("@/features/profile/pages/ProfilePage"))
