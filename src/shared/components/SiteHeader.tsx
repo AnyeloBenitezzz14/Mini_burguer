@@ -36,7 +36,6 @@ export default function SiteHeader({
   // Over the home page's photo it starts transparent; elsewhere it is always solid
   const scrolled = !overlay || pastTop
   const TEXT = dark ? "#F0E8D6" : "#18140A"
-  const MUTED = dark ? "rgba(240,232,214,0.48)" : "rgba(24,20,10,0.5)"
   const BORDER = dark ? "rgba(240,232,214,0.07)" : "rgba(24,20,10,0.08)"
   const HDR_BG = scrolled ? (dark ? "rgba(19,17,14,0.96)" : "rgba(250,244,232,0.96)") : "transparent"
   const iconBackground = scrolled && !dark ? "#EEE1CA" : "rgb(238 225 202 / 12%)"
@@ -73,7 +72,7 @@ export default function SiteHeader({
               <div
                 className="landing-brand-subtitle"
                 style={{
-                  color: scrolled ? MUTED : "#fff",
+                  color: scrolled && !dark ? "#000" : "#fff",
                 }}
               >
                 MINI BURGUER
@@ -87,7 +86,7 @@ export default function SiteHeader({
                 href={l.href}
                 onClick={(e) => go(e, l.href)}
                 className="text-base font-medium hover:opacity-60 transition-opacity"
-                style={{ color: l.label === "Menú" ? (scrolled ? "#18140A" : "#fff") : scrolled ? TEXT : "#fff" }}
+                style={{ color: scrolled ? TEXT : "#fff" }}
               >
                 {l.label}
               </a>
@@ -178,7 +177,7 @@ export default function SiteHeader({
                 href={l.href}
                 onClick={(e) => go(e, l.href)}
                 className="text-base font-semibold py-3 px-3 rounded-xl"
-                style={{ color: l.label === "Menú" ? "#18140A" : TEXT, borderBottom: `1px solid ${BORDER}` }}
+                style={{ color: TEXT, borderBottom: `1px solid ${BORDER}` }}
               >
                 {l.label}
               </a>
