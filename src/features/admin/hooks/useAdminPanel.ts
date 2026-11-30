@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { MOD_CFG, PAYMENT_NEXT, nextPaymentStatus, PRODUCTION_STATUSES, QUICK_FILTERS, SECTION_MODULE, SIDEBAR_MENU, STALE_ORDER_DAYS, SUPER_ADMIN_EMAIL } from "@/features/admin/config/modules"
 import { DB_SYNC, PANEL_SYNC, saveRowToDb } from "@/features/admin/services/sync.service"
 import { getDashPeriod } from "@/features/admin/utils/dashboard"
-import { buildProductionRows, clientOrderToPanelRow, isPedidoProduction, isProductionEditLocked, isSupplyProductRow, derivePedidoPayment, fixShiftedSale, isActiveStatus, isCounterClientRow, isNaturalSupplier, isReturnedLoss, isSuperAdminRow, nextAutoSaleCode, parseMainSupplies, parsePurchaseLines, permsFromDb, permsToDb, productionLabel, roleLabel, saleTypeOf, supplierRequiredKeys, supplyAsProduct, syncIdIndex, text, withId, withPanelId } from "@/features/admin/utils/rows"
+import { buildProductionRows, clientOrderToPanelRow, isOrderEditLocked, isPedidoProduction, isProductionEditLocked, isShopOrderRow, isSupplyProductRow, derivePedidoPayment, fixShiftedSale, isActiveStatus, isCounterClientRow, isNaturalSupplier, isReturnedLoss, isSuperAdminRow, nextAutoSaleCode, parseMainSupplies, parseMixedPurchasePack, parsePurchaseLines, permsFromDb, permsToDb, productionLabel, roleLabel, saleTypeOf, supplierRequiredKeys, supplyAsProduct, syncIdIndex, text, withId, withPanelId } from "@/features/admin/utils/rows"
 import { loadRegisteredClients } from "@/features/auth/services/auth.service"
 import { ADDITION_PRODUCT, SODA_PRODUCT, SODA_RE, currentCategory, isSodaName, isStockedExtra, sodaImage } from "@/features/menu/data/products"
 import { latestProofSrc, loadOrders, orderFromDb, pushOrder, readVoucher, saveOrders } from "@/features/orders/services/orders.service"
@@ -290,7 +290,7 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
       ...current,
       pedidos: [
         ...orderRows,
-        ...(current.pedidos || []).filter((row) => !clientOrderIds.has(String(row[0]))),
+        ...(current.pedidos || []).filter((row) => !isShopOrderRow(row) && !clientOrderIds.has(String(row[0]))),
       ],
       produccion: productionRows,
     }))
@@ -700,7 +700,7 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
             [sec]: [
               ...dbRows,
               ...(current[sec] || []).filter(
-                // Store orders stay whatever their [13] holds (it's their phone, not a panel id)
+                // Store orders use the customer-order API and do not have a panel id.
                 (r) => spec.owns?.(r) === false || (!r[spec.idIndex] && !!spec.keepLocal?.(r, dbRows)),
               ),
             ],
@@ -745,17 +745,27 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
           if (saved.get(id) === json) continue
           saved.set(id, json)
           api(`${spec.path}/${id}`, "PUT", { datos_panel: panelData(row, spec.idIndex) }).catch((err) => {
-            saved.delete(id)
-            notifyError(`No se guardó en la base de datos: ${(err as Error).message}`)
+            if (saved.get(id) === json) saved.delete(id)
+            if ((err as { status?: number }).status === 404) {
+              setRows((current) => ({
+                ...current,
+                [sec]: (current[sec] || []).filter((candidate) =>
+                  candidate[spec.idIndex] !== id || JSON.stringify(candidate) !== json),
+              }))
+              notifyError(`No se guardó «${String(row[0] ?? id)}» porque el registro ya no está disponible en el servidor.`)
+              return
+            }
+            notifyError(`No se guardó «${String(row[0] ?? id)}» en la base de datos: ${(err as Error).message}`)
           })
         }
       }
-      // Rows removed in the panel
+      // Losing a row from the list never implies deletion for modules without a DELETE route.
       for (const id of [...saved.keys()]) {
         if (present.has(id)) continue
         // Its row was replaced by one this module doesn't save (the store's copy of that order): not a deletion
         if (spec.owns && !spec.owns(JSON.parse(saved.get(id)!))) continue
         saved.delete(id)
+        if (!spec.canDelete) continue
         api(`${spec.path}/${id}`, "DELETE").catch((err) =>
           notifyError(`No se eliminó en la base de datos: ${(err as Error).message}`),
         )
@@ -902,6 +912,8 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
   const [purchaseItemQty, setPurchaseItemQty] = useState("1")
   // Bought by the box/pack/sack: kind "" = in the insumo's own unit; per = how much of that unit one holds
   const [purchaseItemPack, setPurchaseItemPack] = useState({ kind: "", per: "" })
+  const [purchaseFlavors, setPurchaseFlavors] = useState<{ name: string; qty: string }[]>([])
+  const [purchaseMixedEdit, setPurchaseMixedEdit] = useState<number | null>(null)
   // Sale price of a producto de insumo, edited straight from its product view ("" = not editing)
   const [supplyPriceDraft, setSupplyPriceDraft] = useState<{ name: string; value: string; error?: string; saving?: boolean } | null>(null)
 
@@ -953,6 +965,9 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
     setPurchaseItemEdit(null)
     setPurchaseItemSelect("")
     setPurchaseItemQty("1")
+    setPurchaseItemPack({ kind: "", per: "" })
+    setPurchaseFlavors([])
+    setPurchaseMixedEdit(null)
     setPurchaseItemPrice("")
     setPurchaseFormError("")
     setPurchaseNotice("")
@@ -1142,7 +1157,7 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
   }
   // What carries stock: an insumo, or a resale soda (its product of «Bebidas»: row[12] stock, row[13] cost)
   const sodaProductRow = (name: string | number) =>
-    isStockedExtra(name) ? (rows.producto || []).find((p) => (p[1] === SODA_PRODUCT || p[1] === ADDITION_PRODUCT) && normalizeName(p[0]) === normalizeName(name)) : undefined
+    (rows.producto || []).find((p) => (p[1] === SODA_PRODUCT || p[1] === ADDITION_PRODUCT) && normalizeName(p[0]) === normalizeName(name))
   const stockOf = (name: string | number) => {
     const insumo = rows.insumos?.find((i) => normalizeName(i[0]) === normalizeName(name))
     return insumo ? Number(insumo[4]) : Number(sodaProductRow(name)?.[12])
@@ -1817,6 +1832,10 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
       notifyError(`La orden ${String(row?.[0] ?? "")} está en «${String(row?.[8] || "Recibido")}»: ya no se puede editar.`)
       return
     }
+    if (sec === "pedidos" && isOrderEditLocked(row, rows.produccion)) {
+      notifyError("El pedido ya está en producción o confirmado y no se puede editar.")
+      return
+    }
     if (isCounterClientRow(sec, row)) {
       notifyError("El cliente mostrador no se edita: es fijo para registrar ventas a personas que no dan sus datos.")
       return
@@ -2049,9 +2068,8 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
       const dup = !e["0"] && duplicateOf("producto", v("0"))
       if (dup) e["0"] = `Ya existe el producto «${String(dup[0])}».`
       if (!v("1")) e["1"] = "Selecciona la categoría."
-      // Every product has its ficha técnica (with it the store knows if there's stock to make it); drinks and
-      // additions are bought ready and carry their own stock
-      if (v("1") && !["gaseosas", "bebidas", "adiciones", "producto de insumo"].includes(normalizeName(currentCategory(v("1")))) && !technicalIngredients.length)
+      const hasUnlinkedRecipe = modal.mode === "edit" && technicalSteps.length > 0 && !!v("7")
+      if (v("1") && !["gaseosas", "bebidas", "adiciones", "salsas", "producto de insumo"].includes(normalizeName(currentCategory(v("1")))) && !technicalIngredients.length && !hasUnlinkedRecipe)
         e["7"] = "agrega al menos un insumo con su cantidad (todos los productos llevan ficha técnica)."
       // Sauces are always free (the form shows «Gratis» and saves 0); drink flavours may cost 0
       const isSauce = normalizeName(v("1")) === "salsas"
@@ -2285,6 +2303,14 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
     const sec = modal.section
     const config = MOD_CFG[sec]
     if (!config) return
+    if (modal.mode === "edit" && modal.idx !== null) {
+      const current = rows[sec]?.[modal.idx]
+      if ((sec === "produccion" && isProductionEditLocked(current)) ||
+          (sec === "pedidos" && isOrderEditLocked(current, rows.produccion))) {
+        setSaveError("El registro ya se confirmó o entró en producción y no se puede editar.")
+        return
+      }
+    }
 
     if (VALIDATED_SECTIONS.includes(sec)) {
       setFormTried(true)
@@ -2350,7 +2376,7 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
     }
     // A store order is the server's: only its products change, there (and only while «Recibido»), with its new total
     const editedShopOrder = sec === "pedidos" && modal.mode === "edit" ? String(rows.pedidos?.[modal.idx!]?.[0] ?? "") : ""
-    if (editedShopOrder && loadOrders().some((o) => o.id === editedShopOrder)) {
+    if (editedShopOrder && isShopOrderRow(rows.pedidos?.[modal.idx!])) {
       try {
         const notice = await changeOrderProducts(
           editedShopOrder,
@@ -2458,7 +2484,7 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
       newRow[6] =
         String(formData["6"] || "").trim() ||
         getAutoTechVersion(rows.producto || [])
-      newRow[7] = technicalIngredients.map((ingredient) => ingredient.name).join(", ")
+      newRow[7] = technicalIngredients.map((ingredient) => ingredient.name).join(", ") || String(formData["7"] ?? "").trim()
       newRow[8] = String(formData["8"] || "").trim()
       // Stock is discounted in the insumo's unit: 500 ml of an insumo in L is saved as 0.5 L
       const serializedRecipe = JSON.stringify(
@@ -2478,7 +2504,7 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
       if (previousRow && String(previousRow[9] ?? "[]") !== serializedRecipe) {
         newRow[6] = nextTechVersion(String(previousRow[6] ?? ""))
       }
-      // A drink (category «Bebidas») has no ficha técnica. With a size it's a soda of the store:
+      // With a size, a drink is a soda of the store:
       // named "Gaseosa <sabor> (<tamaño>)" (links it to its purchases and the store); without one, as typed
       if (newRow[1] === SODA_PRODUCT) {
         // "(" or ")" would break the "Gaseosa X (Y)" name
@@ -2489,7 +2515,6 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
           const dup = (rows.producto || []).find((p, i) => i !== modal.idx && normalizeName(p[0]) === normalizeName(newRow[0]))
           if (dup) return setFormFieldErrors((current) => ({ ...current, sodaSize: `Ya existe «${String(dup[0])}».` }))
         }
-        newRow[9] = "[]"
       }
     }
 
@@ -3337,7 +3362,7 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
     let paid = 0
     let difference = 0
     let total = 0
-    if (loadOrders().some((o) => o.id === code)) {
+    if (isShopOrderRow(order)) {
       const saved = await api<DbRecord>(`/pedidos/${orderDbId(code)}/productos`, "PUT", {
         items: items
           .filter((item) => !item.parentId)
@@ -3512,7 +3537,7 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
   }
   // Choosing the current status again still catches up production that fell behind
   // paidAtShop: a cash-on-delivery order the client already paid at the shop (recorded; else only the courier marks it)
-  const setOrderPayment = (orderIndex: number, status: string, paidAtShop = false) => {
+  const setOrderPayment = async (orderIndex: number, status: string, paidAtShop = false) => {
     const order = rows.pedidos?.[orderIndex]
     if (!order || (!paidAtShop && nextPaymentStatus(String(order[8] || "Pendiente"), String(order[5] ?? "")) !== status)) return
     if (status === "Pagado" && collectedAtDoor(order) && !paidAtShop && !isCourier) {
@@ -3520,21 +3545,35 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
       return
     }
     const orderId = String(order[0])
-    // Shop orders also keep it on the order the client sees. Their sale is created by the server when the
-    // payment is saved (one per order); then the sales list is reloaded to show it
-    const shopOrder = loadOrders().some((o) => o.id === orderId)
-    if (shopOrder) {
-      saveOrders(loadOrders().map((o) => (o.id === orderId ? { ...o, paymentStatus: status as Order["paymentStatus"] } : o)))
-      pushOrder(orderId, paidAtShop ? { pagado_en_local: true } : {}).then(() => { if (status === "Pagado") loadPanel("ventas") })
+    const shopOrder = isShopOrderRow(order)
+    const spec = PANEL_SYNC.pedidos
+    const id = shopOrder ? orderDbId(orderId) : order[spec.idIndex]
+    if (!id || String(id).startsWith("guardando-")) {
+      notifyError(`El pedido ${orderId} todavía se está guardando. Intenta de nuevo en unos segundos.`)
+      return
+    }
+    const updated = [...order]
+    updated[8] = status
+    if (paidAtShop) updated[15] = "Sí"
+    try {
+      if (shopOrder) {
+        const saved = await api<DbRecord>(`/pedidos/${id}`, "PATCH", {
+          estado_pago: status,
+          ...(paidAtShop ? { pagado_en_local: true } : {}),
+        })
+        saveOrders(loadOrders().map((item) => item.id === orderId ? { ...item, ...orderFromDb(saved) } : item))
+        if (status === "Pagado") loadPanel("ventas")
+        return
+      }
+      await api(`${spec.path}/${id}`, "PUT", { datos_panel: panelData(updated, spec.idIndex) })
+      panelSaved.current.pedidos?.set(id, JSON.stringify(updated))
+    } catch (error) {
+      notifyError(`No se pudo registrar el pago de ${orderId}: ${(error as Error).message}`)
+      return
     }
     setRows((current) => {
-      const pedidos = [...(current.pedidos || [])]
-      const updated = [...pedidos[orderIndex]]
-      updated[8] = status
-      // [15] «Sí» = paid at the shop (the server lets the admin mark a cash-on-delivery order «Pagado» only then)
-      if (paidAtShop) updated[15] = "Sí"
-      pedidos[orderIndex] = updated
-      if (shopOrder || status !== "Pagado" || (current.ventas || []).some((sale) => sale[9] === updated[0])) return { ...current, pedidos }
+      const pedidos = (current.pedidos || []).map((item) => item[spec.idIndex] === id && !isShopOrderRow(item) ? updated : item)
+      if (status !== "Pagado" || (current.ventas || []).some((sale) => sale[9] === updated[0])) return { ...current, pedidos }
       // Same columns as a sale made in the form: [0 código, 1 vendedor, 2 cliente, 3 fecha, 4 tipo,
       //  5 método, 6 total, 7 total, 8 —, 9 pedido, 10 estado del pedido, 11 productos (JSON)]
       const ventas = [
@@ -3590,7 +3629,7 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
     const order = rows.pedidos?.[orderIndex]
     if (!order) return
     const code = String(order[0])
-    const shop = loadOrders().some((o) => o.id === code)
+    const shop = isShopOrderRow(order)
     const id = shop ? orderDbId(code) : order[PANEL_SYNC.pedidos.idIndex]
     if (!id) {
       notifyError(`El pedido ${code} todavía se está guardando. Intenta de nuevo en unos segundos.`)
@@ -3922,7 +3961,6 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
       date: currentDateTime.date,
       time: currentDateTime.time,
     })
-    updatedOrder[4] = currentDateTime.date
     updatedOrder[5] = currentDateTime.time
     updatedOrder[6] = currentDateTime.date
     updatedOrder[7] = currentDateTime.time
@@ -4115,9 +4153,17 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
     const sourceRow = rows.produccion?.[rowIndex]
     if (!sourceRow) return false
     if (String(sourceRow[8]) === nextStatus) return true
-    const linkedOrder = (rows.pedidos || []).find((order) => String(order[0]) === String(sourceRow[15] ?? ""))
+    const linkedOrderIndex = (rows.pedidos || []).findIndex((order) => String(order[0]) === String(sourceRow[15] ?? ""))
+    const linkedOrder = rows.pedidos?.[linkedOrderIndex]
     if (nextStatus === "Entregado" && linkedOrder && linkedOrder[8] !== "Pagado") {
-      notifyError(collectedAtDoor(linkedOrder) ? doorDeliveryMessage : unpaidDeliveryMessage)
+      if (isCourier && collectedAtDoor(linkedOrder) && linkedOrder[7] === "En camino") {
+        openView("pedidos", linkedOrderIndex)
+        return false
+      }
+      const due = amountDue(linkedOrder)
+      notifyError(collectedAtDoor(linkedOrder)
+        ? `El pedido ${String(linkedOrder[0])} tiene ${fmt(due)} pendientes. ${doorDeliveryMessage}`
+        : unpaidDeliveryMessage)
       return false
     }
     // Supplies leave the stock once, when the order reaches «En cocina» (or jumps past it, e.g. straight to
@@ -4358,12 +4404,13 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
         const [name, quantity, unitPrice, pack] = line.split("|").map((part) => part.trim())
         const parsedQuantity = Number(quantity || 0)
         const parsedUnitPrice = Number(unitPrice || 0)
+        const mixed = parseMixedPurchasePack(pack || "")
         return {
           name: name || "Producto",
           quantity: quantity || "0",
           unitPrice,
           pack: pack || "",
-          total: parsedQuantity * parsedUnitPrice,
+          total: mixed ? Math.round(Number(mixed.count) * Number(mixed.price) * 100) / 100 : parsedQuantity * parsedUnitPrice,
         }
       })
   // Adds (sign 1) or removes (sign -1) a purchase's quantities to each insumo's
@@ -4563,13 +4610,36 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
   const registeredReturnOrders = new Set(
     (rows.devoluciones || [])
       .filter((d) => String(d[9]) !== "Anulada")
-      .map((d) => String((rows.ventas || []).find((v) => String(v[0]) === String(d[1]))?.[8] ?? "")),
+      .map((d) => String((rows.ventas || []).find((v) => String(v[0]) === String(d[1]))?.[9] ?? "")),
   )
+  const pendingReturnOrders = loadOrders().flatMap((order) => {
+    if (!order.returnRequest || order.returnRequest.exchange?.newOrderId || registeredReturnOrders.has(order.id)) return []
+    return [{ id: order.id, client: order.nombre || order.cliente, ...order.returnRequest }]
+  })
+  const approveReturnExchange = async (id: string, difference: number) => {
+    const confirmed = await appConfirm(
+      `Confirma que recibiste los productos devueltos. Se creará un pedido para recoger con un saldo de ${fmt(difference)}.`,
+      { title: "Aprobar cambio", confirmText: "Aprobar cambio" },
+    )
+    if (!confirmed) return
+    try {
+      const result = await api<{ id_pedido: number }>(`/pedidos/${orderDbId(id)}/devolucion/aprobar-cambio`, "POST")
+      saveOrders(loadOrders().map((order) =>
+        order.id === id && order.returnRequest?.exchange ? {
+          ...order,
+          returnRequest: { ...order.returnRequest, exchange: { ...order.returnRequest.exchange, newOrderId: result.id_pedido } },
+        } : order,
+      ))
+      void appAlert(`Pedido PED-${String(result.id_pedido).padStart(4, "0")} creado por ${fmt(difference)}.`, "Cambio aprobado")
+    } catch (error) {
+      notifyError((error as Error).message)
+    }
+  }
   const PENDING = [
     {
       sec: "pedidos",
       quick: "Devolución pedida",
-      count: loadOrders().filter((o) => o.returnRequest && !registeredReturnOrders.has(o.id)).length,
+      count: pendingReturnOrders.length,
       one: "devolución pedida por un cliente",
       many: "devoluciones pedidas por clientes",
     },
@@ -4684,6 +4754,8 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
     quickFilter,
     setQuickFilter,
     PENDING,
+    pendingReturnOrders,
+    approveReturnExchange,
     openPending,
     prevPeriodLabel,
     newOrders,
@@ -4773,6 +4845,10 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
     setPurchaseItemQty,
     purchaseItemPack,
     setPurchaseItemPack,
+    purchaseFlavors,
+    setPurchaseFlavors,
+    purchaseMixedEdit,
+    setPurchaseMixedEdit,
     supplyPriceDraft,
     setSupplyPriceDraft,
     saveSupplySalePrice,

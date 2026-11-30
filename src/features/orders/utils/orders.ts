@@ -1,3 +1,8 @@
+import type { Order } from "@/shared/types"
+
+export const hasMixedTransferProof = (order: Order) =>
+  !!order.mixed && (!!order.hasVoucher || !!order.voucher || !!order.proofs?.length || order.paymentStatus === "Abonado")
+
 export const isTransferPaymentMethod = (method: string) =>
   ["transferencia", "nequi", "daviplata", "bancolombia"].includes(method.trim().toLowerCase())
 

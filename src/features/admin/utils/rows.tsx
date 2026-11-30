@@ -26,15 +26,16 @@ const withSupplyMark = (product: (string | number)[], supply: (string | number)[
   return product
 }
 
-// A production order from a pedido is fixed once «Confirmado» (the pedido locks with it); one made by hand
-// (e.g. a house sauce) can still change until the kitchen starts it («En cocina» or later)
-// A pedido's production order keeps its code (PED-…) in [15]; one made by hand keeps its comment there
+// A pedido's production order keeps its order code (PED-…) in [15].
 export const isPedidoProduction = (row?: (string | number)[]) => /^PED-/i.test(String(row?.[15] ?? "").trim())
 
-// An order's production order exists once the order is confirmed: its products don't change anymore. One made by
-// hand can change until it goes into the kitchen
 export const isProductionEditLocked = (row?: (string | number)[]) =>
-  isPedidoProduction(row) || !["Recibido", "Confirmado"].includes(String(row?.[8] || "Recibido"))
+  isPedidoProduction(row) || String(row?.[8] || "Recibido") !== "Recibido"
+
+export const isOrderEditLocked = (row: (string | number)[] | undefined, production: (string | number)[][] = []) =>
+  !!row && (!["Por confirmar", "Pendiente", "Recibido"].includes(String(row[7] ?? "")) ||
+    ["Autorizada", "Enviada a producción"].includes(String(row[9] ?? "")) ||
+    production.some((order) => String(order[15] ?? "") === String(row[0])))
 
 // ── Orders → production ───────────────────────────────────────────────────────
 // Pedido payment rules: the method decides the modality and whether it's paid,
@@ -64,6 +65,8 @@ export function productionLabel(lines: AdminOrderLine[]) {
     (additions ? ` + ${additions} ${additions === 1 ? "adición" : "adiciones"}` : "")
   )
 }
+
+export const isShopOrderRow = (row?: Row) => row?.[17] === "PEDIDO_TIENDA"
 
 export function clientOrderToPanelRow(order: Order, products: (string | number)[][]): Row {
   const lines: AdminOrderLine[] = order.items.flatMap((item, index) => {
@@ -124,6 +127,9 @@ export function clientOrderToPanelRow(order: Order, products: (string | number)[
     order.notas,
     order.telefono,
     order.deposit ?? "",
+    "", // Payment at the shop
+    "", // Panel database id (shop orders are saved separately)
+    "PEDIDO_TIENDA",
   ]
 }
 
@@ -232,6 +238,19 @@ export const parseMainSupplies = (value: string | number | undefined) =>
 export const isReturnedLoss = (row?: Row) => String(row?.[6] ?? "") === RETURNED_LOSS
 
 // Purchase items text: one "insumo | cantidad | costo unitario" per line
+export const parseMixedPurchasePack = (pack: string) => {
+  const match = /^Caja surtida: (\d+) × (\d+) und a \$([\d.]+) · (.+)$/.exec(pack)
+  if (!match) return null
+  return {
+    count: match[1],
+    price: match[3],
+    flavors: match[4].split(", ").map((entry) => {
+      const [qty, ...name] = entry.split(" ")
+      return { name: name.join(" "), qty }
+    }),
+  }
+}
+
 export const parsePurchaseLines = (value: string | number | undefined) =>
   String(value ?? "")
     .split(/\n|;/)

@@ -77,6 +77,8 @@ export const orderProductName = ({ name, productId }: Pick<CartItem, "name" | "p
 
 // shortcut: replaces the menu arrays in place so every screen reading them shows the backend data;
 // move them into state/context when the admin panel edits them live.
+let menuLoaded = false
+
 export async function loadMenu() {
   const items = await api<CatalogItem[]>("/catalogo")
   const activeItems = items
@@ -101,7 +103,12 @@ export async function loadMenu() {
   const soldOut = new Set(sodaStock.filter((g) => g.agotada).map((g) => normalizeName(g.nombre)))
   const stockOf = new Map(sodaStock.map((g) => [normalizeName(g.nombre), g.stock]))
   // The route also brings the additions' stock (they are bought in Compras like the sodas)
-  ADDITIONS.splice(0, ADDITIONS.length, ...inCat("Adiciones").map((p) => ({ name: p.nombre, price: p.precio, stock: stockOf.get(normalizeName(p.nombre)) })))
+  const additions = inCat("Adiciones").map((p) => ({
+    name: p.nombre,
+    price: p.precio,
+    stock: stockOf.get(normalizeName(p.nombre)),
+  }))
+  ADDITIONS.splice(0, ADDITIONS.length, ...additions)
   SODA_INFO.clear()
   if (sodaProducts.length) {
     sodaProducts.forEach((s) =>
@@ -132,11 +139,12 @@ export async function loadMenu() {
           desc: item.descripcion || "",
           price: item.precio,
           priceStr: fmt(item.precio),
-          img: imageUrl(item.imagenes[0]) || (soda ? beverageImage(soda[1], soda[2]) || "" : ""),
+          img: imageUrl(item.imagenes[0]) || (soda ? beverageImage(soda[1], soda[2]) || "" : isHitDrink(item.nombre) ? hitMoraImg : ""),
           cat: normalizeName(item.categoria).replace(/\s+/g, "-"),
           badge: item.etiqueta || "",
           // Every drink is bought with its own stock (sodas, Hit, Mr. Tea...): with none left it isn't offered
           soldOut: item.categoria === "Bebidas" && soldOut.has(normalizeName(item.nombre)),
+          stock: stockOf.get(normalizeName(item.nombre)),
         }
       }),
   )
@@ -224,8 +232,8 @@ export const refreshCartProducts = (items: CartItem[]) => {
       price: details ? details.price : product.price,
       img: product.img,
       additions: item.additions?.map((addition) => {
-        const currentAddition = ADDITIONS.find((candidate) => candidate.name === addition.name)
-        return currentAddition ? { ...addition, price: currentAddition.price } : addition
+        const currentAddition = currentCartExtra(addition.name)
+        return currentAddition ? { ...addition, name: currentAddition.name, price: currentAddition.price } : addition
       }),
     }]
   })

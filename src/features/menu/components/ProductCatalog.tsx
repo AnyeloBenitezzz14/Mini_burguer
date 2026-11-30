@@ -85,7 +85,7 @@ export default function ProductCatalog({
   const sodaCardOpens = new Map<Product, Product>()
   const catalogProducts = allMenuProducts()
     .filter((product) =>
-      !["adiciones", "salsas"].includes(product.cat) && !product.soldOut && !isMegaGourmetWithToppings(product),
+      !["adiciones", "salsas"].includes(product.cat) && (!product.soldOut || (product.cat === "bebidas" && isHitDrink(product.name))) && !isMegaGourmetWithToppings(product),
     )
     .flatMap((product) => {
       const soda = SODA_RE.exec(product.name)
@@ -317,7 +317,7 @@ export default function ProductCatalog({
             style={{
               background: dark ? "#1E1C18" : "#fff",
             }}
-              onClick={() => openProduct(p)}
+              onClick={p.soldOut ? undefined : () => openProduct(p)}
           >
             <div className="relative aspect-[1312/1199] w-full overflow-hidden">
               {p.img && <img src={p.img} alt={p.name} className={`absolute h-full ${productPhotoClass(p)}`} />}
@@ -327,7 +327,7 @@ export default function ProductCatalog({
               style={{ background: C.mustard, color: "#fff" }}
             >
               <div className={`truncate font-bold leading-tight ${compact ? "text-xs" : "text-sm"}`}>
-                {p.name}
+                {p.name}{p.soldOut && " · Agotado"}
               </div>
             </div>
             <div
