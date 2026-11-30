@@ -64,6 +64,12 @@ const retiredHotDogs = new Set([
 ])
 
 const catalogNamesByProductId = new Map<number, string>()
+const menuAdditions = [...ADDITIONS]
+const catalogNamesByAddition = new Map<string, string>()
+const additionKey = (name: string) => normalizeName(name).replace(/^huevo$/, "1 huevo")
+export const orderAdditionName = (name: string) =>
+  catalogNamesByAddition.get(additionKey(name)) ?? name
+
 const menuBurgers = PRODUCTS.filter((product) => product.cat === "hamburguesas")
 const isBurgerCategory = (item: CatalogItem) => normalizeName(item.categoria) === "hamburguesas"
 const salchipapaMenuNames = new Map([
@@ -101,7 +107,15 @@ export async function loadMenu() {
   const soldOut = new Set(sodaStock.filter((g) => g.agotada).map((g) => normalizeName(g.nombre)))
   const stockOf = new Map(sodaStock.map((g) => [normalizeName(g.nombre), g.stock]))
   // The route also brings the additions' stock (they are bought in Compras like the sodas)
-  ADDITIONS.splice(0, ADDITIONS.length, ...inCat("Adiciones").map((p) => ({ name: p.nombre, price: p.precio, stock: stockOf.get(normalizeName(p.nombre)) })))
+  const catalogAdditions = inCat("Adiciones")
+  catalogNamesByAddition.clear()
+  ADDITIONS.splice(0, ADDITIONS.length, ...menuAdditions.map((addition) => {
+    const key = additionKey(addition.name)
+    const record = catalogAdditions.find((item) => additionKey(item.nombre) === key)
+    if (!record) return addition
+    catalogNamesByAddition.set(key, record.nombre)
+    return { ...addition, stock: stockOf.get(normalizeName(record.nombre)) }
+  }))
   SODA_INFO.clear()
   if (sodaProducts.length) {
     sodaProducts.forEach((s) =>
@@ -224,8 +238,8 @@ export const refreshCartProducts = (items: CartItem[]) => {
       price: details ? details.price : product.price,
       img: product.img,
       additions: item.additions?.map((addition) => {
-        const currentAddition = ADDITIONS.find((candidate) => candidate.name === addition.name)
-        return currentAddition ? { ...addition, price: currentAddition.price } : addition
+        const currentAddition = ADDITIONS.find((candidate) => additionKey(candidate.name) === additionKey(addition.name))
+        return currentAddition ? { ...addition, name: currentAddition.name, price: currentAddition.price } : addition
       }),
     }]
   })

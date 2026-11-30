@@ -14,6 +14,7 @@ import { packOf, qtyLabel } from "@/shared/utils/units"
 import type { AdminPanelState } from "@/features/admin/types"
 import type { ReactNode } from "react"
 import { downloadCsv } from "@/shared/utils/csv"
+import { menuRows } from "@/features/admin/utils/menuRows"
 
 export default function GenericTable(adminState: AdminPanelState): ReactNode {
   const {
@@ -87,7 +88,11 @@ export default function GenericTable(adminState: AdminPanelState): ReactNode {
   })
   const noDelete = !!cfg.noDelete
   const noExp = !!cfg.noExport
-  const indexedRows = (rows[section] || []).map((row, index) => ({ row, index }))
+  const catalogRows = isProducto ? menuRows(rows.producto || []) : []
+  const catalogPhotos = new Map(catalogRows.map(({ index, photo }) => [index, photo]))
+  const productPhoto = (index: number, name: Row[number]) =>
+    catalogPhotos.get(index) || prodImgs[index] || sodaImage(name)
+  const indexedRows = isProducto ? catalogRows : (rows[section] || []).map((row, index) => ({ row, index }))
   const sRows =
     section === "usuarios"
       ? [...indexedRows].sort(
@@ -133,7 +138,7 @@ export default function GenericTable(adminState: AdminPanelState): ReactNode {
   const arrival = (row: Row) =>
     shopOrderIds?.has(String(row[0])) ? Number(/(\d+)$/.exec(String(row[0]))?.[1]) || 0 : Number(row[13]) || Infinity
   const filtered = shopOrderIds ? [...statusFiltered].sort((a, b) => arrival(b.row) - arrival(a.row)) : statusFiltered
-  tableOrder.current[section] = filtered.map(({ index }) => index)
+  tableOrder.current[section] = filtered.map(({ index }) => index).filter((index) => index >= 0)
   const cur = pg[section] || 0
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
   const visiblePages = visiblePaginationPages(cur, totalPages)
@@ -382,6 +387,7 @@ export default function GenericTable(adminState: AdminPanelState): ReactNode {
   }
 
   const renderActions = (rowIndex: number, isAnulled: boolean) => {
+    if (rowIndex < 0) return null
     const orderRow = section === "pedidos" ? rows.pedidos?.[rowIndex] : undefined
     const needsPaymentReview =
       !!orderRow &&
@@ -962,9 +968,9 @@ export default function GenericTable(adminState: AdminPanelState): ReactNode {
                           className="h-10 w-10 flex-shrink-0 overflow-hidden rounded-lg"
                           style={{ background: t.input }}
                         >
-                          {prodImgs[originalIndex] || sodaImage(row[0]) ? (
+                          {productPhoto(originalIndex, row[0]) ? (
                             <img
-                              src={prodImgs[originalIndex] || sodaImage(row[0])}
+                              src={productPhoto(originalIndex, row[0])}
                               alt=""
                               className="h-full w-full object-cover"
                             />
@@ -1058,9 +1064,9 @@ export default function GenericTable(adminState: AdminPanelState): ReactNode {
                         className="h-11 w-11 flex-shrink-0 overflow-hidden rounded-xl"
                         style={{ background: t.input }}
                       >
-                        {prodImgs[originalIndex] || sodaImage(row[0]) ? (
+                        {productPhoto(originalIndex, row[0]) ? (
                           <img
-                            src={prodImgs[originalIndex] || sodaImage(row[0])}
+                            src={productPhoto(originalIndex, row[0])}
                             alt=""
                             className="h-full w-full object-cover"
                           />
