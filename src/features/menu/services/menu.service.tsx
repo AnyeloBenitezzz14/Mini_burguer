@@ -183,8 +183,8 @@ export async function loadMenu() {
       catalogNamesByProductId.set(catalogProduct.id, catalogProduct.nombre)
       return [{ ...product, id: catalogProduct.id, ingredients: catalogProduct.ingredientes ?? [] }]
     }
-    if (items.some((item) => isBurgerCategory(item) && burgerMenuKey(item.nombre) === key)) return []
-    return [{ ...product, id: product.id > 0 ? -100 - product.id : product.id }]
+    // Not in the catalog (inactive, or an ingredient isn't enough): not shown
+    return []
   })
   PRODUCTS.splice(
     0,
@@ -230,9 +230,7 @@ export async function loadMenu() {
       }
     }),
   )
-  if (!PRODUCTS.some((p) => normalizeName(p.name) === gourmetArepaName)) {
-    PRODUCTS.push(GOURMET_AREPA)
-  }
+  // The Arepa Gourmet shows only when the catalog sends it (it leaves it out when an ingredient isn't enough)
   menuLoaded = true
 }
 
