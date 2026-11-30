@@ -8,7 +8,8 @@ import hitTropicalPhoto from "@/imports/bebidas/hit-frutas-tropicales.jpg"
 import hitMangoPhoto from "@/imports/bebidas/hit-mango.jpg"
 import hitMoraPhoto from "@/imports/bebidas/hit-mora.jpg"
 import hitOrangePineapplePhoto from "@/imports/bebidas/hit-naranja-pina.jpg"
-import sauceBowls from "@/imports/iconos-salsas.png"
+import SauceIcon from "@/features/menu/components/SauceIcon"
+import FriesIcon from "@/features/menu/components/FriesIcon"
 import sauceSectionIcon from "@/imports/icono-salsas.png"
 import additionSectionIcon from "@/imports/icono-adiciones.png"
 import QtyStepper from "@/shared/components/QtyStepper"
@@ -38,18 +39,6 @@ const PRODUCT_TYPE_LABELS = new Map([
   ["bebidas", "Bebida"],
   ["adiciones", "Adición"],
   ["salsas", "Salsa"],
-])
-const SAUCE_ICONS = new Map([
-  ["salsa de la casa", { position: "52% 7%", filter: "saturate(0.55) brightness(0.96)", herbs: true, tint: "rgba(219, 216, 179, 0.42)" }],
-  ["tartara", { position: "52% 7%", filter: "saturate(0.75) brightness(1.02)", herbs: true, parsley: true }],
-  ["chowy", { position: "9% 93%", filter: "hue-rotate(-14deg) saturate(0.75) brightness(1.24)", herbs: true }],
-  ["ajo", { position: "52% 7%", filter: "saturate(0.72) brightness(1.04)", parsley: true }],
-  ["rosada", { position: "52% 7%", filter: "sepia(0.45) saturate(1.45)", tint: "rgba(255, 147, 58, 0.72)" }],
-  ["pina", { position: "52% 93%" }],
-  ["tomate", { position: "94% 7%" }],
-  ["mostaza", { position: "9% 7%" }],
-  ["mayonesa", { position: "52% 7%" }],
-  ["bbq", { position: "94% 93%" }],
 ])
 const eggIcon = "M19 14.5a7 7 0 0 1-14 0C5 10 9 3 12 3s7 7 7 11.5Z M8 15c0 1.4.7 2.5 2 3"
 const ADDITION_ICONS = new Map([
@@ -604,9 +593,7 @@ export default function AddToCartModal({
                 />
                 <span className="flex flex-1 items-center gap-1.5">
                   {FRIES_COMBO.name}
-                  <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5 shrink-0 text-[#B48700]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M7 10 6.5 5M10.5 9V3m3 6V2m3 8 1-5M5 11c4 4 10 4 14 0l-2.5 10h-9Z" />
-                  </svg>
+                  <FriesIcon className="size-5 shrink-0 text-[#B48700]" />
                 </span>
                 <span style={{ color: C.mustard }}>+{fmt(FRIES_COMBO.price)} por unidad</span>
               </label>
@@ -687,7 +674,6 @@ export default function AddToCartModal({
                 <div role="group" aria-label="Salsas" className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
                   {SAUCES.map((s) => {
                     const on = selSauces.includes(s)
-                    const icon = SAUCE_ICONS.get(normalizeName(s).replace(/^salsa (?!de la casa$)(?:de )?/, ""))
                     return (
                       <button
                         key={s}
@@ -703,33 +689,7 @@ export default function AddToCartModal({
                         }}
                       >
                         <span aria-hidden="true" className="relative size-7 shrink-0">
-                          <span
-                            className="block size-full rounded-full bg-no-repeat"
-                            style={{
-                              backgroundImage: `url("${sauceBowls}")`,
-                              backgroundSize: "412.5% 394.6%",
-                              backgroundPosition: icon?.position ?? "9% 50%",
-                              filter: icon?.filter,
-                            }}
-                          />
-                          {(icon?.herbs || icon?.tint) && (
-                            <span
-                              className="absolute inset-[18%] rounded-full"
-                              style={{
-                                backgroundColor: icon.tint,
-                                backgroundImage: !icon.herbs ? undefined : icon.tint
-                                  ? "radial-gradient(circle at 22% 33%, #65745199 0.65px, transparent 1px), radial-gradient(circle at 62% 68%, #76836288 0.55px, transparent 0.9px), radial-gradient(circle at 35% 77%, #53654899 0.55px, transparent 0.85px)"
-                                  : "radial-gradient(circle at 22% 33%, #52722A 0.7px, transparent 1px), radial-gradient(circle at 62% 68%, #648737 0.6px, transparent 0.9px), radial-gradient(circle at 35% 77%, #395B22 0.55px, transparent 0.85px)",
-                                backgroundSize: "8px 9px, 7px 10px, 11px 7px",
-                              }}
-                            />
-                          )}
-                          {icon?.parsley && (
-                            <span
-                              className="absolute left-[30%] top-[30%] size-[40%] bg-[#315D24]"
-                              style={{ clipPath: "polygon(47% 96%, 49% 63%, 18% 71%, 5% 55%, 21% 51%, 9% 40%, 32% 40%, 44% 52%, 28% 22%, 34% 10%, 47% 24%, 48% 0%, 61% 13%, 61% 43%, 76% 23%, 91% 26%, 82% 38%, 98% 37%, 86% 57%, 57% 64%, 53% 96%)" }}
-                            />
-                          )}
+                          <SauceIcon name={s} />
                           {on && (
                             <span className="absolute -bottom-0.5 -right-0.5 flex size-3.5 items-center justify-center rounded-full bg-white text-[10px] font-bold" style={{ color: C.mustard }}>✓</span>
                           )}

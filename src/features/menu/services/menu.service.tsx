@@ -109,6 +109,7 @@ export async function loadMenu() {
     .filter((item) => !retiredArepas.test(normalizeName(item.nombre)))
     .filter((item) => item.categoria !== "Salsas" || !isRedSauce(item.nombre))
     .filter((item) => !retiredHotDogs.has(normalizeName(item.nombre)))
+    .filter((item) => !isMegaGourmetWithToppings({ name: item.nombre, cat: normalizeName(item.categoria) }))
   const inCat = (cat: string) => activeItems.filter((p) => p.categoria === cat)
   SAUCES.splice(0, SAUCES.length, ...inCat("Salsas").map((p) => p.nombre))
   const rank = (f: string) => (BEVERAGE_ORDER.indexOf(f) + 1 || 99)
@@ -208,9 +209,7 @@ export async function loadMenu() {
         .replace(/^(?:especial )?gourmet personal$/, "especial gourmet")
         .replace(/^sencillas$/, "sencilla")
         .replace(/^especiales$/, "especial")
-      const salchipapaKey = isMegaGourmetWithToppings({ name: p.nombre, cat: category })
-        ? "mega gourmet con queso y tocineta"
-        : salchipapaName
+      const salchipapaKey = salchipapaName
       const menuName = category === "salchipapas" ? salchipapaMenuNames.get(salchipapaKey) : undefined
       if (menuName) catalogNamesByProductId.set(p.id, p.nombre)
       return {
