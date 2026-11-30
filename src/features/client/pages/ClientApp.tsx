@@ -80,7 +80,7 @@ export default function ClientApp({
   const quickAdd = (p: Product) =>
     setCart((c) => {
       const ex = c.find(
-        (x) => x.name === p.name && (x.additions?.length ?? 0) === 0,
+        (x) => (x.productId === undefined ? x.name === p.name : x.productId === p.id) && (x.additions?.length ?? 0) === 0,
       )
       if (ex)
         return c.map((x) => (x.id === ex.id ? { ...x, qty: x.qty + 1 } : x))

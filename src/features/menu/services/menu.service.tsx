@@ -1,19 +1,11 @@
-import traditionalBurgerImg from "@/imports/burguer tradicional.jpg"
-import miniBurgerImg from "@/imports/hamburguesa mini.jpg"
-import superMiniBurgerImg from "@/imports/burguer-super-mini.png"
-import simpleBurgerImg from "@/imports/burguer-sencilla.png"
-import doubleBurgerImg from "@/imports/burguer-doble.png"
-import chickenBurgerImg from "@/imports/burguer-de-pollo.png"
-import mixedBurgerImg from "@/imports/burguer-mixta.png"
-import tripleBurgerImg from "@/imports/burguer-triple.png"
-import arepaGourmetImg from "@/imports/arepa rellena.jpg"
+import arepaMixtaImg from "@/imports/arepa-mixta.png"
 import arepaSencillaImg from "@/imports/arepa-sencilla.png"
 import arepaEspecialImg from "@/imports/arepa-especial.png"
 import arepaDesmechadaImg from "@/imports/arepa-desmechada.png"
 import pataconMixtoImg from "@/imports/patacon-mixto.png"
 import pataconRancheroImg from "@/imports/patacon-ranchero.png"
 import chuzoDeCerdoImg from "@/imports/chuzo-de-cerdo.png"
-import chuzoDePolloImg from "@/imports/chuzo de pollo.jpg"
+import chuzoDePolloImg from "@/imports/chuzo-de-pollo.png"
 import superPerroImg from "@/imports/super-perro.png"
 import specialSalchipapaImg from "@/imports/salchipapas especial.png"
 import simpleSalchipapaImg from "@/imports/salchipapa-sencilla.png"
@@ -26,21 +18,12 @@ import mediumHotDogImg from "@/imports/perro-mediano.png"
 import granPerraImg from "@/imports/gran-perra.png"
 import perraPequenaImg from "@/imports/perra-pequena.png"
 import superPerraImg from "@/imports/perra.jpg"
-import hitMoraImg from "@/imports/bebidas/hit-mora.jpg"
-import { ADDITIONS, BEVERAGES, BEVERAGE_ORDER, BEVERAGE_SIZES, EXTRA_CATS, MENU_CAT_ID, MENU_EXTRAS, PRODUCTS, SAUCES, SODA_INFO, SODA_RE, allMenuProducts, beverageImage, currentCategory, isHitDrink, sizeMl } from "@/features/menu/data/products"
+import { ADDITIONS, BEVERAGES, BEVERAGE_ORDER, BEVERAGE_SIZES, EXTRA_CATS, GOURMET_AREPA, MEGA_TRADITIONAL_NAME, MENU_CAT_ID, MENU_EXTRAS, MENU_PRODUCT_DESCRIPTIONS, MIXED_STUFFED_AREPA, PERRA_DETAILS, PERSONAL_GOURMET_NAME, PRODUCTS, SALCHIPAPA_DETAILS, SAUCES, SODA_INFO, SODA_RE, allMenuProducts, beverageImage, currentCategory, burgerDetails, burgerMenuKey, hotDogDetails, isMegaGourmetWithToppings, isRedSauce, sizeMl } from "@/features/menu/data/products"
 import { api, imageUrl } from "@/shared/services/api"
 import type { CartItem, CatalogItem } from "@/shared/types"
 import { fmt, normalizeName } from "@/shared/utils/format"
 
 const localProductImages = new Map([
-  ["tradicional", traditionalBurgerImg],
-  ["mini", miniBurgerImg],
-  ["super mini", superMiniBurgerImg],
-  ["sencilla", simpleBurgerImg],
-  ["doble", doubleBurgerImg],
-  ["pollo", chickenBurgerImg],
-  ["mixta", mixedBurgerImg],
-  ["triple", tripleBurgerImg],
   ["super perro", superPerroImg],
   ["salchipapa especial", specialSalchipapaImg],
   ["salchipapa sencilla", simpleSalchipapaImg],
@@ -60,7 +43,6 @@ const localProductImages = new Map([
   ["gran perra", granPerraImg],
   ["perra pequena", perraPequenaImg],
   ["super perra", superPerraImg],
-  ["arepa gourmet", arepaGourmetImg],
   ["arepa sencilla", arepaSencillaImg],
   ["arepa especial", arepaEspecialImg],
   ["arepa desmechada", arepaDesmechadaImg],
@@ -71,6 +53,27 @@ const localProductImages = new Map([
 ])
 
 const retiredArepas = /^(?:arepa )?rellena (?:pollo\s*\/\s*res|q\s*\+\s*tocineta)$/
+const retiredHotDogs = new Set([
+  "gran perro sencillo",
+  "perro mediano q o t",
+  "mini perro q y t",
+  "mini perro tocineta",
+  "mini perro queso",
+  "perro cebolludo",
+  "mini perrito",
+])
+
+const catalogNamesByProductId = new Map<number, string>()
+const menuBurgers = PRODUCTS.filter((product) => product.cat === "hamburguesas")
+const isBurgerCategory = (item: CatalogItem) => normalizeName(item.categoria) === "hamburguesas"
+const salchipapaMenuNames = new Map([
+  ["mega tradicional", MEGA_TRADITIONAL_NAME],
+  ["mega gourmet", "Salchipapa Mega Gourmet"],
+  ["especial gourmet", PERSONAL_GOURMET_NAME],
+])
+
+export const orderProductName = ({ name, productId }: Pick<CartItem, "name" | "productId">) =>
+  (productId !== undefined ? catalogNamesByProductId.get(productId) : undefined) ?? name
 
 // shortcut: replaces the menu arrays in place so every screen reading them shows the backend data;
 // move them into state/context when the admin panel edits them live.
@@ -84,6 +87,8 @@ export async function loadMenu() {
       (item) => !["INACTIVO", "INACTIVA", "ANULADO", "ANULADA"].includes(String(item.estado ?? "").trim().toUpperCase()),
     )
     .filter((item) => !retiredArepas.test(normalizeName(item.nombre)))
+    .filter((item) => item.categoria !== "Salsas" || !isRedSauce(item.nombre))
+    .filter((item) => !retiredHotDogs.has(normalizeName(item.nombre)))
   const inCat = (cat: string) => activeItems.filter((p) => p.categoria === cat)
   SAUCES.splice(0, SAUCES.length, ...inCat("Salsas").map((p) => p.nombre))
   const rank = (f: string) => (BEVERAGE_ORDER.indexOf(f) + 1 || 99)
@@ -143,42 +148,68 @@ export async function loadMenu() {
         }
       }),
   )
+  const mixedArepaNames = ["arepa rellena", normalizeName(MIXED_STUFFED_AREPA.name)]
+  const gourmetArepaName = normalizeName(GOURMET_AREPA.name)
+  const hasMixedArepa = activeItems.some((p) => mixedArepaNames.includes(normalizeName(p.nombre)))
+  catalogNamesByProductId.clear()
+  const catalogBurgers = activeItems.filter(isBurgerCategory)
+  const burgers = menuBurgers.flatMap((product) => {
+    const key = burgerMenuKey(product.name)
+    const catalogProduct = catalogBurgers.find((item) => burgerMenuKey(item.nombre) === key)
+    if (catalogProduct) {
+      catalogNamesByProductId.set(catalogProduct.id, catalogProduct.nombre)
+      return [{ ...product, id: catalogProduct.id, ingredients: catalogProduct.ingredientes ?? [] }]
+    }
+    if (items.some((item) => isBurgerCategory(item) && burgerMenuKey(item.nombre) === key)) return []
+    return [{ ...product, id: product.id > 0 ? -100 - product.id : product.id }]
+  })
   PRODUCTS.splice(
     0,
     PRODUCTS.length,
-    ...activeItems.filter((p) => !EXTRA_CATS.includes(p.categoria)).map((p) => {
+    ...burgers,
+    ...activeItems.filter((p) => !isBurgerCategory(p) && !EXTRA_CATS.includes(p.categoria)).map((p) => {
       const fallbackProduct =
         PRODUCTS.find((product) => product.id === p.id) ??
         PRODUCTS.find((product) => normalizeName(product.name) === normalizeName(p.nombre))
-      const name = normalizeName(p.nombre) === "arepa rellena" ? "Arepa Gourmet" : p.nombre
-      const productName = normalizeName(name)
-      const localImage = localProductImages.get(productName)
+      const productName = normalizeName(p.nombre).replace(/^arepa burger (?=sencilla$|especial$)/, "arepa ")
+      const isMixedStuffedArepa = mixedArepaNames.includes(productName) || (!hasMixedArepa && productName === gourmetArepaName)
+      if (productName === gourmetArepaName && !isMixedStuffedArepa) {
+        return { ...GOURMET_AREPA, id: p.id, ingredients: p.ingredientes ?? [] }
+      }
+      const description = MENU_PRODUCT_DESCRIPTIONS.get(productName)
+      const localImage = isMixedStuffedArepa ? arepaMixtaImg : localProductImages.get(productName)
+      const category = MENU_CAT_ID[currentCategory(p.categoria)] || p.categoria.toLowerCase()
+      const salchipapaName = productName.replace(/^salchipapas? /, "")
+        .replace(/^mega$/, "mega tradicional")
+        .replace(/^mega gourmet tradicional$/, "mega gourmet")
+        .replace(/^(?:especial )?gourmet personal$/, "especial gourmet")
+        .replace(/^sencillas$/, "sencilla")
+        .replace(/^especiales$/, "especial")
+      const salchipapaKey = isMegaGourmetWithToppings({ name: p.nombre, cat: category })
+        ? "mega gourmet con queso y tocineta"
+        : salchipapaName
+      const menuName = category === "salchipapas" ? salchipapaMenuNames.get(salchipapaKey) : undefined
+      if (menuName) catalogNamesByProductId.set(p.id, p.nombre)
       return {
         id: p.id,
-        name,
-        desc: p.descripcion || "",
+        name: menuName ?? p.nombre,
+        desc: description ?? p.descripcion ?? "",
         price: p.precio,
         priceStr: fmt(p.precio),
-        img: localImage || imageUrl(p.imagenes[0]) || fallbackProduct?.img || "",
-        cat: MENU_CAT_ID[currentCategory(p.categoria)] || p.categoria.toLowerCase(),
+        ...(isMixedStuffedArepa ? MIXED_STUFFED_AREPA : {}),
+        img: localImage || (category === "salchipapas" && salchipapaKey === "mega gourmet" ? specialGourmetImg : "") || imageUrl(p.imagenes[0]) || fallbackProduct?.img || "",
+        ...(category === "salchipapas" ? SALCHIPAPA_DETAILS[salchipapaKey as keyof typeof SALCHIPAPA_DETAILS] : undefined),
+        ...(category === "perras" ? PERRA_DETAILS[productName as keyof typeof PERRA_DETAILS] : undefined),
+        ...(category === "perros" ? hotDogDetails(p.nombre) : undefined),
+        cat: category,
         badge: p.etiqueta || "",
         ingredients: p.ingredientes ?? [],
       }
     }),
   )
-  menuLoaded = true
-}
-
-const currentCartExtra = (name: string) => {
-  const key = normalizeName(name)
-  return ADDITIONS.find((addition) => normalizeName(addition.name) === key) ??
-    MENU_EXTRAS.find((product) => product.cat === "bebidas" && normalizeName(product.name) === key)
-}
-
-export const cartExtraUnavailable = (name: string) => {
-  if (!menuLoaded) return false
-  const extra = currentCartExtra(name)
-  return !extra || extra.stock === 0 || ("soldOut" in extra && !!extra.soldOut)
+  if (!PRODUCTS.some((p) => normalizeName(p.name) === gourmetArepaName)) {
+    PRODUCTS.push(GOURMET_AREPA)
+  }
 }
 
 export const refreshCartProducts = (items: CartItem[]) => {
@@ -189,12 +220,16 @@ export const refreshCartProducts = (items: CartItem[]) => {
       products.find((candidate) => candidate.name === item.name) ??
       products.find((candidate) => candidate.name === `Hamburguesa ${item.name}`)
     if (!product) return []
+    const topping = /^Adición: (Queso y tocineta|Queso|Tocineta)$/.exec(item.note ?? "")?.[1]
+    const details = topping && (product.cat === "perros"
+      ? hotDogDetails(product.name, topping)
+      : product.cat === "hamburguesas" ? burgerDetails(product.name, topping) : undefined)
     return [{
       ...item,
       productId: product.id,
       name: product.name,
-      description: product.desc,
-      price: product.price,
+      description: details ? details.desc : product.desc,
+      price: details ? details.price : product.price,
       img: product.img,
       additions: item.additions?.map((addition) => {
         const currentAddition = currentCartExtra(addition.name)

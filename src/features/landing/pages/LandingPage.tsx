@@ -1,6 +1,16 @@
 import { useEffect, useState } from "react"
 import landingBackgroundImg from "@/imports/landing-background.jpg"
+import hotDogHeroImg from "@/imports/landing-perro.jpg"
+import salchipapaHeroImg from "@/imports/landing-salchipapa.jpg"
+import chuzoHeroImg from "@/imports/landing-chuzo.jpg"
+import arepasHeroImg from "@/imports/landing-arepas.jpg"
+import pataconHeroImg from "@/imports/landing-patacon.jpg"
 import storyBelloImg from "@/imports/story-bello.jpg"
+import deliveryIcon from "@/imports/icono-domicilios.png"
+import marinatedOnionIcon from "@/imports/icono-cebolla-marinada.png"
+import orderIcon from "@/imports/icono-pedido-paso-1.png"
+import preparationIcon from "@/imports/icono-pedido-paso-2.png"
+import storefrontIcon from "@/imports/icono-pedido-paso-3.png"
 import CartAddedNotice, { useCartNotice } from "@/features/checkout/components/CartAddedNotice"
 import { addCartItem } from "@/features/checkout/utils/cart"
 import { ABOUT_ICONS, aboutIcon } from "@/features/landing/utils/aboutIcons"
@@ -12,6 +22,15 @@ import SiteHeader from "@/shared/components/SiteHeader"
 import { Ico } from "@/shared/components/icons"
 import { C, WA } from "@/shared/styles/theme"
 import type { CartItem, Product } from "@/shared/types"
+
+const heroSlides = [
+  { src: landingBackgroundImg, label: "Hamburguesas", position: "62% 65%" },
+  { src: hotDogHeroImg, label: "Perro caliente", position: "50% 75%" },
+  { src: salchipapaHeroImg, label: "Salchipapa Mega", position: "50% 78%" },
+  { src: chuzoHeroImg, label: "Chuzo de pollo", position: "50% 82%" },
+  { src: arepasHeroImg, label: "Arepas rellenas", position: "50% 78%" },
+  { src: pataconHeroImg, label: "Patacón mixto", position: "50% 78%" },
+]
 
 export default function LandingPage({
   account,
@@ -33,6 +52,14 @@ export default function LandingPage({
 }) {
   const [cartNotice, showCartNotice] = useCartNotice()
   const [dark, setDark] = useState(false)
+  const [heroSlide, setHeroSlide] = useState(0)
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
+    const timer = window.setInterval(() => {
+      setHeroSlide((current) => (current + 1) % heroSlides.length)
+    }, 6500)
+    return () => window.clearInterval(timer)
+  }, [])
   const [waBubble, setWaBubble] = useState(true)
   const [addProduct, setAddProduct] = useState<Product | null>(null)
   const BG = dark ? "#13110E" : "#FAF4E8"
@@ -113,12 +140,20 @@ export default function LandingPage({
         id="inicio"
         className="relative min-h-screen flex items-center overflow-hidden bg-[#080d0f]"
       >
-        <img
-          src={landingBackgroundImg}
-          alt="Burger artesanal"
-          className="absolute inset-0 w-full h-full object-cover"
-          style={{ objectPosition: "center 65%" }}
-        />
+        {heroSlides.map(({ src, label, position }, index) => (
+          <div
+            key={src}
+            aria-hidden={heroSlide !== index}
+            className={`absolute inset-0 bg-[#120F0D] transition-opacity duration-1000 motion-reduce:transition-none ${heroSlide === index ? "opacity-100" : "opacity-0"}`}
+          >
+            <img
+              src={src}
+              alt={label}
+              className="absolute inset-0 h-full w-full object-cover"
+              style={{ objectPosition: position }}
+            />
+          </div>
+        ))}
         <div
           className="absolute inset-0"
           style={{
@@ -205,9 +240,13 @@ export default function LandingPage({
           >
             <div
               className="flex size-12 shrink-0 items-center justify-center rounded-full"
-              style={{ background: "#F4DDD5", color: C.red }}
+              style={{ background: "#34201A" }}
             >
-              {Ico.delivery}
+              <span
+                aria-hidden="true"
+                className="size-8 bg-[linear-gradient(150deg,#F55B49_15%,#FFD65C_85%)]"
+                style={{ mask: `url("${deliveryIcon}") center / contain no-repeat` }}
+              />
             </div>
             <div>
               <div
@@ -231,9 +270,9 @@ export default function LandingPage({
           >
             <div
               className="flex size-12 shrink-0 items-center justify-center rounded-full"
-              style={{ background: "#F3E4BD", color: "#805F0B" }}
+              style={{ background: "#352817" }}
             >
-              {Ico.onion}
+              <img src={marinatedOnionIcon} alt="" className="size-8 object-contain" />
             </div>
             <div>
               <div
@@ -355,36 +394,10 @@ export default function LandingPage({
                 }}
               >
                 <span className={`landing-how-food landing-how-food-${i + 1}`} aria-hidden="true">
-                  <svg viewBox="0 0 80 80" fill="none">
-                    {i === 0 && (
-                      <>
-                        <path d="M14 34c1-12 12-21 26-21s25 9 26 21H14Z" fill="currentColor" fillOpacity=".15" />
-                        <path d="M16 38h48" strokeWidth="4" />
-                        <path d="M16 41c4-3 8-3 12 0s8 3 12 0 8-3 12 0 8 3 12 0" strokeWidth="3" />
-                        <path d="m18 45 44-2-5 7H23l-5-5Z" fill="currentColor" fillOpacity=".3" />
-                        <path d="M17 53c2 8 10 12 23 12s21-4 23-12H17Z" fill="currentColor" fillOpacity=".15" />
-                        <path d="m27 22 1-1m11-4 1 1m11 4 1 1" strokeWidth="2.5" />
-                      </>
-                    )}
-                    {i === 1 && (
-                      <>
-                        <path d="m25 36-4-22q-.5-4 3-4h3q3 0 3.5 4l3 23" />
-                        <path d="m36 36-1-27q0-4 3.5-4h3q3 0 3 4l-.5 27" />
-                        <path d="m47 36 3-23q.5-4 3.5-3.5l3 .5q3 .5 2.5 4l-4 24" />
-                        <path d="M14 32q26 14 52 0l-6 35q-20 7-40 0l-6-35Z" />
-                        <path d="M14 32q26 14 52 0" />
-                      </>
-                    )}
-                    {i === 2 && (
-                      <>
-                        <path d="m25 24 4 42h22l4-42H25Z" fill="currentColor" fillOpacity=".18" />
-                        <path d="M23 24h34M25 31h30l-3 35H29l-4-35Z" />
-                        <path d="m37 24 2-13 11 2" />
-                        <path d="M28 43h26" strokeWidth="2.5" />
-                        <path d="M34 37h.1m8 0h.1m8 0h.1" strokeWidth="3.5" />
-                      </>
-                    )}
-                  </svg>
+                  <span
+                    className="size-8 bg-current"
+                    style={{ mask: `url("${[orderIcon, preparationIcon, storefrontIcon][i]}") center / contain no-repeat` }}
+                  />
                 </span>
                 <div
                   className="font-black text-5xl mb-4"
@@ -461,7 +474,7 @@ export default function LandingPage({
               </p>
             </div>
             <div className="landing-story-media relative">
-              <div className="landing-story-frame relative ml-auto aspect-[3/2] w-full max-w-[640px] overflow-hidden rounded-3xl">
+              <div className="landing-story-frame group relative ml-auto aspect-[3/2] w-full max-w-[640px] overflow-hidden rounded-3xl">
                 <img
                   data-reveal
                   src={storyBelloImg}
@@ -481,6 +494,27 @@ export default function LandingPage({
                     Fundados en Bello
                   </div>
                 </div>
+                <a
+                  href="https://www.google.com/maps/search/?api=1&query=Cra.%2058A%20%2342C-28%2C%20Bello%2C%20Antioquia"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="absolute inset-0 z-10 flex items-center justify-center bg-black/25 transition-opacity focus-visible:opacity-100 pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100"
+                >
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FFFAEF] px-4 py-2 text-center text-sm font-bold text-[#352817] shadow-lg">
+                    <svg aria-hidden="true" viewBox="0 0 24 24" className="size-[18px] shrink-0 drop-shadow-[0_1px_2px_rgba(193,135,10,0.45)]">
+                      <defs>
+                        <linearGradient id="story-map-pin-gold" x1="0%" y1="0%" x2="100%" y2="100%">
+                          <stop stopColor="#A36506" />
+                          <stop offset="48%" stopColor="#FFE36D" />
+                          <stop offset="67%" stopColor="#F3BB23" />
+                          <stop offset="100%" stopColor="#A96A08" />
+                        </linearGradient>
+                      </defs>
+                      <path fill="url(#story-map-pin-gold)" fillRule="evenodd" d="M12 1.5a8.5 8.5 0 0 0-8.5 8.5c0 4.15 4.65 7.49 7.58 12a1.1 1.1 0 0 0 1.84 0c2.93-4.51 7.58-7.85 7.58-12A8.5 8.5 0 0 0 12 1.5Zm0 5a3.35 3.35 0 1 1 0 6.7 3.35 3.35 0 0 1 0-6.7Z" />
+                    </svg>
+                    Ver dirección en Google Maps
+                  </span>
+                </a>
               </div>
             </div>
           </div>
@@ -590,6 +624,7 @@ export default function LandingPage({
       <section
         id="pedidos"
         className="landing-cta py-16 sm:py-24 px-5 sm:px-8"
+        style={dark ? { background: `linear-gradient(180deg, ${BG}, transparent 32%), radial-gradient(ellipse 115% 78% at 50% 35%, rgb(255 201 65 / 11%), transparent 82%), linear-gradient(180deg, #17130D 15%, #0E0C09 100%)` } : undefined}
       >
         <div className="max-w-xl mx-auto text-center">
           <h2

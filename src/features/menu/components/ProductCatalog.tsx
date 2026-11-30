@@ -1,14 +1,9 @@
 import { useEffect, useRef, useState } from "react"
 import { aboutIcon } from "@/features/landing/utils/aboutIcons"
-import { MENU_CATS, SODA_RE, allMenuProducts, beverageImage, isHitDrink, isMegaGourmetWithToppings, sizeMl } from "@/features/menu/data/products"
-import arepaGourmetImg from "@/imports/arepa rellena.jpg"
+import { MENU_CATS, SODA_RE, TUNA_BURGER, allMenuProducts, beverageImage, isMegaGourmetWithToppings, sizeMl } from "@/features/menu/data/products"
+import arepaMixtaImg from "@/imports/arepa-mixta.png"
 import megaTraditionalImg from "@/imports/megatradicional.jpg"
 import personalGourmetImg from "@/imports/gourmet-personal.png"
-import simpleSalchipapaImg from "@/imports/salchipapa-sencilla.png"
-import specialSalchipapaImg from "@/imports/salchipapas especial.png"
-import superGourmetImg from "@/imports/super gourmet.jpg"
-import megaGourmetImg from "@/imports/especial gourmet.png"
-import pataconMixtoImg from "@/imports/patacon-mixto.png"
 import { visiblePaginationPages } from "@/features/menu/utils/pagination"
 import { Ico } from "@/shared/components/icons"
 import { ITEMS_PER_PAGE } from "@/shared/constants"
@@ -16,6 +11,24 @@ import { C } from "@/shared/styles/theme"
 import type { Product } from "@/shared/types"
 import { fmt, normalizeName } from "@/shared/utils/format"
 import { STORE_HOURS_LABEL, isStoreOpen, nextOpeningLabel } from "@/shared/utils/storeHours"
+
+const productPhotoFraming = new Map([
+  ["hamburguesas/doble", "inset-0 w-full origin-[center_52%] scale-[1.4] object-cover"],
+  ["hamburguesas/triple", "inset-0 w-full origin-[center_53%] scale-[1.4] object-cover"],
+  ["hamburguesas/pollo", "inset-0 w-full origin-[center_56%] scale-[1.4] object-cover"],
+  ["hamburguesas/mixta", "inset-0 w-full origin-[center_54%] scale-[1.18] object-cover"],
+  ["perras/super perra", "inset-0 w-full object-cover"],
+  ["perras/gran perra", "inset-0 w-full object-cover"],
+  ["perros/gran perro", "inset-0 w-full scale-105 object-fill"],
+  ["salchipapas/salchipapa especial", "inset-0 w-full object-cover"],
+])
+
+function productPhotoClass(product: Product) {
+  if (product.img === TUNA_BURGER.img) return "inset-0 w-full object-cover object-[center_70%]"
+  if (product.img === personalGourmetImg) return "inset-y-0 -left-[4%] w-[108%] max-w-none scale-x-[0.926] object-cover"
+  const name = normalizeName(product.name).replace(/^hamburguesa (?:de )?/, "")
+  return productPhotoFraming.get(`${product.cat}/${name}`) ?? "inset-0 w-full object-fill"
+}
 
 // ── Product Catalog Grid (shared, landing + client) ────────────────────────────
 export default function ProductCatalog({
@@ -64,6 +77,8 @@ export default function ProductCatalog({
   const TEXT = dark ? "#F4EEDC" : "#1A1714"
   const MUTED = dark ? "rgba(244,238,220,0.5)" : "rgba(30,30,30,0.5)"
   const BORDER = dark ? "rgba(244,238,220,0.08)" : "rgba(30,30,30,0.08)"
+  const hoursText = dark ? "#DCD0B6" : "#65513A"
+  const hoursAccent = dark ? "#E8C76D" : "#805F0B"
   // Additions and sauces are chosen inside a product, not sold alone. A soda without stock isn't shown, and the
   // sodas show one card per flavour («Gaseosa Coca-Cola, desde $3.000»): tapping it opens its smallest size in
   // stock, and the window lets you pick the others
@@ -117,7 +132,10 @@ export default function ProductCatalog({
   if (showCategoryPreview) {
     for (const product of sortedProducts) {
       const current = representatives.get(product.cat)
-      if (!current || (!current.img && product.img)) representatives.set(product.cat, product)
+      const isMegaTradicional = product.cat === "salchipapas" && product.img === megaTraditionalImg
+      if (!current || (!current.img && product.img) || isMegaTradicional) {
+        representatives.set(product.cat, product)
+      }
     }
   }
   const featuredProducts = [...representatives.values()]
@@ -141,8 +159,8 @@ export default function ProductCatalog({
       <div
         ref={categoriesRef}
         data-menu-categories-visible={categoriesVisible}
-        className={`-mx-1 flex snap-x gap-1 overflow-x-auto border-b px-1 pt-1 sm:gap-2 ${compact ? "mb-3" : "mb-6"}`}
-        style={{ scrollbarWidth: "none", borderColor: BORDER }}
+        className={`-mx-1 flex flex-wrap gap-x-2 gap-y-3 border-b px-1 pt-2 sm:gap-x-3 ${compact ? "mb-3" : "mb-6"}`}
+        style={{ borderColor: BORDER }}
         role="tablist"
         aria-label="Categorías del menú"
       >
@@ -154,7 +172,7 @@ export default function ProductCatalog({
           for (const c of cats) {
             if (c.id === "todos") continue
             // Drinks are pictured by a Coca-Cola (the bundled personal bottle if its product has no photo)
-            const categoryPhoto = c.id === "arepa-rellena" ? arepaGourmetImg : c.id === "salchipapas" ? megaTraditionalImg : undefined
+            const categoryPhoto = c.id === "arepa-rellena" ? arepaMixtaImg : c.id === "salchipapas" ? megaTraditionalImg : undefined
             const pick = categoryPhoto ?? (
               c.id === "bebidas"
                 ? catalogProducts.find((p) => p.cat === "bebidas" && /coca-cola/i.test(p.name) && p.img)?.img ?? beverageImage("Coca-Cola", "Personal")
@@ -170,13 +188,15 @@ export default function ProductCatalog({
               role="tab"
               aria-selected={active}
               onClick={() => switchCat(cat.id)}
-              className={`group relative flex flex-shrink-0 snap-start cursor-pointer flex-col items-center gap-2 px-2.5 sm:px-3 ${compact ? "pb-2.5" : "pb-3.5"}`}
+              className={`group relative flex flex-shrink-0 cursor-pointer flex-col items-center gap-2 px-1.5 sm:px-2 ${compact ? "pb-3" : "pb-4"}`}
             >
               <span
-                className={`menu-category-ring relative flex items-center justify-center rounded-full p-[3px] transition-all duration-300 group-hover:-translate-y-1 ${compact ? "h-14 w-14 md:h-16 md:w-16" : "h-16 w-16 md:h-[72px] md:w-[72px]"}`}
+                className={`menu-category-ring relative flex items-center justify-center rounded-full p-[3px] transition-all duration-300 group-hover:-translate-y-1 ${compact ? "size-16 md:size-20" : "size-[72px] md:size-[88px]"}`}
                 style={{
                   background: active ? `var(--landing-gold, linear-gradient(135deg, ${C.amber}, ${C.mustard}))` : dark ? "rgba(244,238,220,0.08)" : C.cream,
-                  boxShadow: active ? `0 8px 18px -8px ${gold}` : dark ? "none" : "0 6px 14px -10px rgba(25,21,18,0.55)",
+                  boxShadow: active
+                    ? dark ? `0 8px 18px -8px ${gold}` : "0 6px 18px 2px rgba(237, 188, 35, 0.40)"
+                    : dark ? "none" : "0 6px 14px -10px rgba(25,21,18,0.55)",
                 }}
               >
                 <span
@@ -186,12 +206,12 @@ export default function ProductCatalog({
                   {photo ? (
                     <img src={photo} alt="" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-110" />
                   ) : (
-                    aboutIcon(24, cat.icon)
+                    aboutIcon(32, cat.icon)
                   )}
                 </span>
               </span>
               <span
-                className={`whitespace-nowrap font-bold tracking-wide transition-colors ${compact ? "text-xs" : "text-[13px]"}`}
+                className={`whitespace-nowrap font-bold tracking-wide transition-colors ${compact ? "text-sm" : "text-sm md:text-base"}`}
                 style={{ fontFamily: "League Spartan, sans-serif", color: active ? gold : TEXT, opacity: active ? 1 : 0.78 }}
               >
                 {cat.label}
@@ -209,11 +229,15 @@ export default function ProductCatalog({
         <div
           role="status"
           className={`flex flex-wrap items-center gap-x-4 gap-y-3 rounded-3xl border ${compact ? "mb-3 px-4 py-3" : "mb-6 px-5 py-4"}`}
-          style={{ background: "linear-gradient(110deg, #FFFCF4, #F6EACB)", borderColor: "#E9D8AD", color: "#3D2D16" }}
+          style={{
+            background: dark ? "#211D17" : "linear-gradient(110deg, #FFFCF4, #F6EACB)",
+            borderColor: dark ? "#4B3C22" : "#E9D8AD",
+            color: dark ? TEXT : "#3D2D16",
+          }}
         >
           <span
             className={`flex flex-shrink-0 items-center justify-center rounded-full ${compact ? "size-9" : "size-11"}`}
-            style={{ background: "#F3E4BD", color: "#805F0B" }}
+            style={{ background: dark ? "#3B301B" : "#F3E4BD", color: hoursAccent }}
           >
             {Ico.clock}
           </span>
@@ -223,27 +247,28 @@ export default function ProductCatalog({
                 Tienda cerrada
               </span>
             </span>
-            <span className={`mt-0.5 block ${compact ? "text-xs" : "text-sm"}`} style={{ color: "#65513A" }}>
-              El Parche atenderá <b style={{ color: "#805F0B" }}>{nextOpeningLabel(now)}</b> · Puedes ir viendo el menú
+            <span className={`mt-0.5 block ${compact ? "text-xs" : "text-sm"}`} style={{ color: hoursText }}>
+              El Parche atenderá <b style={{ color: hoursAccent }}>{nextOpeningLabel(now)}</b> · Puedes ir viendo el menú
             </span>
           </span>
           {(
             <span
               className="hidden flex-shrink-0 rounded-full border px-4 py-2 text-xs sm:block"
-              style={{ background: "#FFFCF4", borderColor: "#E9D8AD" }}
+              style={{ background: dark ? "#221D15" : "#FFFCF4", borderColor: dark ? "#4B3C22" : "#E9D8AD" }}
             >
-              <span className="block" style={{ color: "#65513A" }}>Lun – Dom</span>
-              <span className="block font-semibold" style={{ color: "#805F0B" }}>{STORE_HOURS_LABEL}</span>
+              <span className="block" style={{ color: hoursText }}>Lun – Dom</span>
+              <span className="block font-semibold" style={{ color: hoursAccent }}>{STORE_HOURS_LABEL}</span>
             </span>
           )}
         </div>
       )}
       {/* Search in catalog */}
       <div
-        className={`search-control flex w-full items-center gap-2 rounded-full px-3 ${compact ? "mb-3 py-2" : "mb-5 py-2.5"} sm:max-w-md`}
+        data-menu-search-theme={dark ? "dark" : undefined}
+        className={`menu-search-control flex w-full items-center gap-2 rounded-full px-3 ${compact ? "mb-3 py-2" : "mb-5 py-2.5"} sm:max-w-md`}
         style={{
-          background: dark ? "#1E1C18" : "#fff",
-          border: `1.5px solid ${gold}`,
+          background: dark ? "#211D17" : "#fff",
+          border: `1.5px solid ${dark ? "#80652F" : gold}`,
         }}
       >
         <span>{Ico.search}</span>
@@ -288,41 +313,17 @@ export default function ProductCatalog({
         {pageItems.map((p) => (
           <div
             key={`${p.cat}-${p.id}`}
-            className="group relative cursor-pointer overflow-hidden rounded-2xl"
+            className="group relative cursor-pointer self-start overflow-hidden rounded-2xl"
             style={{
-              aspectRatio: compact ? "3/2" : "4/3",
               background: dark ? "#1E1C18" : "#fff",
             }}
               onClick={p.soldOut ? undefined : () => openProduct(p)}
           >
-            {p.img && ([personalGourmetImg, simpleSalchipapaImg, specialSalchipapaImg, pataconMixtoImg].includes(p.img) ||
-              normalizeName(p.name) === "gran perra" ? (
-              <div className={`absolute inset-0 overflow-hidden ${p.img === specialSalchipapaImg ? "bg-[#E2BE99]" : "bg-[#2A2420]"}`}>
-                {p.img !== specialSalchipapaImg && (
-                  <img
-                    src={p.img}
-                    alt=""
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-70 blur-2xl"
-                  />
-                )}
-                <img
-                  src={p.img}
-                  alt={p.name}
-                  className={`relative block h-full w-full object-contain ${p.img === specialSalchipapaImg ? "" : "drop-shadow-[0_18px_24px_rgba(0,0,0,0.45)]"} ${compact ? "pb-7" : "pb-10"}`}
-                />
-              </div>
-            ) : (
-              <img
-                src={p.img}
-                alt={p.name}
-                className={`absolute inset-0 h-full w-full object-cover ${[superGourmetImg, megaGourmetImg].includes(p.img)
-                  ? "object-[center_88%]"
-                  : "transition-transform duration-500 group-hover:scale-105"}`}
-              />
-            ))}
+            <div className="relative aspect-[1312/1199] w-full overflow-hidden">
+              {p.img && <img src={p.img} alt={p.name} className={`absolute h-full ${productPhotoClass(p)}`} />}
+            </div>
             <div
-              className={`absolute bottom-0 left-0 right-0 ${compact ? "px-2 py-1.5" : "px-3 py-2.5"}`}
+              className={compact ? "px-2 py-1.5" : "px-3 py-2.5"}
               style={{ background: C.mustard, color: "#fff" }}
             >
               <div className={`truncate font-bold leading-tight ${compact ? "text-xs" : "text-sm"}`}>
