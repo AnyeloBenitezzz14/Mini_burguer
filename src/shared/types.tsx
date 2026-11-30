@@ -27,7 +27,10 @@ export type User = {
 
 export type RegisteredClient = Pick<User, "name" | "email" | "cedula" | "docType" | "phone" | "addresses">
 
+export type ReturnSelection = { id_pedido_detalle: number; cantidad: number }
+
 export type CartItem = {
+  orderLineId?: number
   id: number
   productId?: number
   name: string
@@ -56,7 +59,6 @@ export type DeliveryInfo = {
   pago: string
   voucher?: string
   // The bank's reference and the amount sent, checked by the backend's validator
-  voucherAmount?: number
   // The image didn't look like a transfer receipt and the client kept it
   voucherDoubtful?: boolean
   // Mixed payment: how much goes by transfer (the rest is cash on delivery)
@@ -117,7 +119,7 @@ export type Order = DeliveryInfo & {
   // Status and payment changes, oldest first (usuario: who in the staff did it; not sent to clients)
   history?: { estado: string; fecha: string; usuario?: string }[]
   // The client asked to return it (up to 24 h after ordering); the staff registers it in Devoluciones
-  returnRequest?: { reason: string; requestedAt: string }
+  returnRequest?: { exchange?: { product: string; price: number; credit: number; difference: number; newOrderId?: number }; reason: string; requestedAt: string; products?: { lineId: number; name: string; quantity: number; note?: string }[] }
 }
 
 export type ModalMode = "add" | "edit" | "view" | null
@@ -139,6 +141,7 @@ export type Product = {
   cat: string
   badge: string
   soldOut?: boolean
+  stock?: number
   // Recipe ingredients the customer can ask to leave out
   ingredients?: string[]
 }
@@ -259,6 +262,7 @@ export type RolePerms = Record<string, string[]>
 // Their logic lives in the panel (status history, order lines, stock already used...), so the
 // backend stores each row as-is (plus its main columns). AdminPanel saves any change automatically.
 export type PanelSyncSpec = {
+  canDelete?: boolean
   path: string
   // Position of the backend id in the row (right after the panel's own cells; never shown)
   idIndex: number

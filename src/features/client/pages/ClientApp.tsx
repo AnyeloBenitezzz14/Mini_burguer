@@ -9,7 +9,7 @@ import OrderDetailModal from "@/features/orders/components/OrderDetailModal"
 import OrderList from "@/features/orders/components/OrderList"
 import AccountMenu from "@/shared/components/AccountMenu"
 import SiteHeader from "@/shared/components/SiteHeader"
-import type { CartItem, Order, Product, Theme, User } from "@/shared/types"
+import type { ReturnSelection, CartItem, Order, Product, Theme, User } from "@/shared/types"
 
 export default function ClientApp({
   user,
@@ -37,7 +37,7 @@ export default function ClientApp({
   orders: Order[]
   onVoucher: (id: string, voucher: string, valor: number, doubtful?: boolean) => Promise<string>
   onRemoveVoucher: (id: string, index: number) => Promise<string>
-  onReturn: (id: string, motivo: string) => Promise<string>
+  onReturn: (id: string, motivo: string, productos: ReturnSelection[], reemplazo?: string) => Promise<string>
   initialView?: "menu" | "cart" | "orders"
 }) {
   const [cartNotice, showCartNotice] = useCartNotice()
@@ -185,6 +185,7 @@ export default function ClientApp({
       {addProduct && (
         <AddToCartModal
           product={addProduct}
+          cart={cart}
           onClose={() => setAddProduct(null)}
           onAdd={addToCart}
           onCheckout={onCheckout}

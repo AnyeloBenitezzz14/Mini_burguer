@@ -1,3 +1,5 @@
+import hitMoraImg from "@/imports/bebidas/hit-mora.jpg"
+import { FRIES_COMBO } from "@/features/menu/data/additions"
 import arepaMixtaImg from "@/imports/arepa-mixta.png"
 import arepaSencillaImg from "@/imports/arepa-sencilla.png"
 import arepaEspecialImg from "@/imports/arepa-especial.png"
@@ -18,7 +20,7 @@ import mediumHotDogImg from "@/imports/perro-mediano.png"
 import granPerraImg from "@/imports/gran-perra.png"
 import perraPequenaImg from "@/imports/perra-pequena.png"
 import superPerraImg from "@/imports/perra.jpg"
-import { ADDITIONS, BEVERAGES, BEVERAGE_ORDER, BEVERAGE_SIZES, EXTRA_CATS, GOURMET_AREPA, MEGA_TRADITIONAL_NAME, MENU_CAT_ID, MENU_EXTRAS, MENU_PRODUCT_DESCRIPTIONS, MIXED_STUFFED_AREPA, PERRA_DETAILS, PERSONAL_GOURMET_NAME, PRODUCTS, SALCHIPAPA_DETAILS, SAUCES, SODA_INFO, SODA_RE, allMenuProducts, beverageImage, currentCategory, burgerDetails, burgerMenuKey, hotDogDetails, isMegaGourmetWithToppings, isRedSauce, sizeMl } from "@/features/menu/data/products"
+import { ADDITIONS, BEVERAGES, BEVERAGE_ORDER, BEVERAGE_SIZES, EXTRA_CATS, GOURMET_AREPA, MEGA_TRADITIONAL_NAME, MENU_CAT_ID, MENU_EXTRAS, MENU_PRODUCT_DESCRIPTIONS, MIXED_STUFFED_AREPA, PERRA_DETAILS, PERSONAL_GOURMET_NAME, PRODUCTS, SALCHIPAPA_DETAILS, SAUCES, SODA_INFO, SODA_RE, allMenuProducts, beverageImage, currentCategory, burgerDetails, burgerMenuKey, hotDogDetails, isHitDrink, isMegaGourmetWithToppings, isRedSauce, sizeMl } from "@/features/menu/data/products"
 import { api, imageUrl } from "@/shared/services/api"
 import type { CartItem, CatalogItem } from "@/shared/types"
 import { fmt, normalizeName } from "@/shared/utils/format"
@@ -67,6 +69,18 @@ const catalogNamesByProductId = new Map<number, string>()
 const menuAdditions = [...ADDITIONS]
 const catalogNamesByAddition = new Map<string, string>()
 const additionKey = (name: string) => normalizeName(name).replace(/^huevo$/, "1 huevo")
+const currentCartExtra = (name: string) => {
+  const key = additionKey(name)
+  return [...ADDITIONS, FRIES_COMBO].find((addition) => additionKey(addition.name) === key) ??
+    MENU_EXTRAS.find((product) => product.cat === "bebidas" && normalizeName(product.name) === key)
+}
+
+export const cartExtraUnavailable = (name: string) => {
+  if (!menuLoaded) return false
+  const extra = currentCartExtra(name)
+  return !extra || ("stock" in extra && extra.stock === 0) || ("soldOut" in extra && !!extra.soldOut)
+}
+
 export const orderAdditionName = (name: string) =>
   catalogNamesByAddition.get(additionKey(name)) ?? name
 
@@ -83,6 +97,8 @@ export const orderProductName = ({ name, productId }: Pick<CartItem, "name" | "p
 
 // shortcut: replaces the menu arrays in place so every screen reading them shows the backend data;
 // move them into state/context when the admin panel edits them live.
+let menuLoaded = false
+
 export async function loadMenu() {
   const items = await api<CatalogItem[]>("/catalogo")
   const activeItems = items
@@ -146,11 +162,12 @@ export async function loadMenu() {
           desc: item.descripcion || "",
           price: item.precio,
           priceStr: fmt(item.precio),
-          img: imageUrl(item.imagenes[0]) || (soda ? beverageImage(soda[1], soda[2]) || "" : ""),
+          img: imageUrl(item.imagenes[0]) || (soda ? beverageImage(soda[1], soda[2]) || "" : isHitDrink(item.nombre) ? hitMoraImg : ""),
           cat: normalizeName(item.categoria).replace(/\s+/g, "-"),
           badge: item.etiqueta || "",
           // Every drink is bought with its own stock (sodas, Hit, Mr. Tea...): with none left it isn't offered
           soldOut: item.categoria === "Bebidas" && soldOut.has(normalizeName(item.nombre)),
+          stock: stockOf.get(normalizeName(item.nombre)),
         }
       }),
   )
@@ -216,6 +233,7 @@ export async function loadMenu() {
   if (!PRODUCTS.some((p) => normalizeName(p.name) === gourmetArepaName)) {
     PRODUCTS.push(GOURMET_AREPA)
   }
+  menuLoaded = true
 }
 
 export const refreshCartProducts = (items: CartItem[]) => {
@@ -238,7 +256,7 @@ export const refreshCartProducts = (items: CartItem[]) => {
       price: details ? details.price : product.price,
       img: product.img,
       additions: item.additions?.map((addition) => {
-        const currentAddition = ADDITIONS.find((candidate) => additionKey(candidate.name) === additionKey(addition.name))
+        const currentAddition = currentCartExtra(addition.name)
         return currentAddition ? { ...addition, name: currentAddition.name, price: currentAddition.price } : addition
       }),
     }]

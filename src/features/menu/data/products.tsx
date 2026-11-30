@@ -47,7 +47,9 @@ export const SAUCES = [
 ]
 
 // `stock`: bought units left (loadMenu); undefined = not controlled
-export const ADDITIONS: { name: string; price: number; stock?: number }[] = [
+export type MenuAddition = { name: string; price: number; stock?: number }
+
+export const ADDITIONS: MenuAddition[] = [
   { name: "Queso", price: 8000 },
   { name: "Tocineta", price: 8000 },
   { name: "Ensalada", price: 8000 },
@@ -624,6 +626,10 @@ export const SODA_PRODUCT = "Bebidas"
 
 // Stock mínimo a new soda starts with (each soda can change its own in its form)
 export const SODA_LOW_STOCK = 3
+
+export const hitFlavorNotePattern = /^(?:(?:Jugo\s+)?Hit[^\n]* · )?Sabor: ([^\n]+)$/m
+
+export const isHitDrink = (name: string) => /^(?:jugo\s+)?hit\b/i.test(name.trim())
 
 export const isSodaName = (name: string | number | undefined) => SODA_RE.test(String(name ?? ""))
 

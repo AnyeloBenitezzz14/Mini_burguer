@@ -21,7 +21,7 @@ import { saveProfile } from "@/features/profile/services/profile.service"
 import AccountMenu from "@/shared/components/AccountMenu"
 import { api, listenEvents } from "@/shared/services/api"
 import { C } from "@/shared/styles/theme"
-import type { AuthData, CartItem, DbRecord, Order, Page, User } from "@/shared/types"
+import type { ReturnSelection, AuthData, CartItem, DbRecord, Order, Page, User } from "@/shared/types"
 import { clearSession, getToken, loadLS, loadSession, saveLS, saveSession } from "@/shared/utils/storage"
 
 // ── App Root ───────────────────────────────────────────────────────────────────
@@ -247,8 +247,8 @@ function AppRoutes() {
         return ""
       })
       .catch((err) => (err as Error).message)
-  const requestReturn = (id: string, motivo: string) =>
-    api<DbRecord>(`/pedidos/${orderDbId(id)}/devolucion`, "POST", { motivo })
+  const requestReturn = (id: string, motivo: string, productos: ReturnSelection[], reemplazo?: string) =>
+    api<DbRecord>(`/pedidos/${orderDbId(id)}/devolucion`, "POST", { motivo, productos, reemplazo })
       .then((p) => {
         updateOrders((os) => os.map((o) => (o.id === id ? orderFromDb(p) : o)))
         return ""
@@ -367,7 +367,7 @@ function AppRoutes() {
             notas: info.notas,
             pago: info.pago,
             comprobante: info.voucher,
-            ...(info.voucher ? { valor_pago: info.voucherAmount, comprobante_dudoso: !!info.voucherDoubtful } : {}),
+            ...(info.voucher ? { comprobante_dudoso: !!info.voucherDoubtful } : {}),
             ...(info.mixedTransfer ? { pago_mixto: { transferencia: info.mixedTransfer } } : {}),
             items: cart
               .filter((item) => item.qty > 0)

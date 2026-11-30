@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { visiblePaginationPages } from "@/features/menu/utils/pagination"
-import { ORDER_STEPS, clientPaymentLabel, clientStatusLabel, isTransferPaymentMethod } from "@/features/orders/utils/orders"
+import { ORDER_STEPS, clientPaymentLabel, clientStatusLabel, hasMixedTransferProof, isTransferPaymentMethod } from "@/features/orders/utils/orders"
 import { C, badgeSt } from "@/shared/styles/theme"
 import type { Order } from "@/shared/types"
 import { fmt, formatDuration } from "@/shared/utils/format"
@@ -55,6 +55,7 @@ export default function OrderList({
             : isTransferPaymentMethod(o.pago)
               ? "Pendiente de verificación"
               : "Pendiente")
+        const canResendProof = !hasMixedTransferProof(o) && !["Cancelado", "Entregado"].includes(o.status)
         return (
           <div
             key={o.id}
@@ -66,11 +67,13 @@ export default function OrderList({
           >
             {paymentStatus === "Rechazado" && (
               <div role="alert" className="mb-4 rounded-xl px-4 py-3 text-sm" style={{ background: `${C.red}12`, color: C.red, border: `1px solid ${C.red}33` }}>
-                <strong className="block">Comprobante rechazado, intenta mandar otro comprobante</strong>
+                <strong className="block">Comprobante rechazado</strong>
                 {o.paymentRejectionReason && <span className="mt-1 block">{o.paymentRejectionReason}</span>}
-                <button type="button" onClick={() => onSelect(o)} className="mt-2 cursor-pointer text-xs font-bold underline">
-                  Subir otro comprobante
-                </button>
+                {canResendProof && (
+                  <button type="button" onClick={() => onSelect(o)} className="mt-2 cursor-pointer text-xs font-bold underline">
+                    Subir otro comprobante
+                  </button>
+                )}
               </div>
             )}
             <div className="mb-4 border-b pb-3" style={{ borderColor: BORDER }}>

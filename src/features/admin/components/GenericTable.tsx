@@ -1,9 +1,8 @@
 import { useEffect, useLayoutEffect, useRef } from "react"
 import { MOD_CFG, PRODUCTION_STATUSES, QUICK_FILTERS, TABLE_FILTERS } from "@/features/admin/config/modules"
-import { isNaturalSupplier, isPedidoProduction, isProductionEditLocked, isReturnedLoss, isSupplyProductRow, parsePurchaseLines, isSuperAdminRow, supplierDocument, syncIdIndex } from "@/features/admin/utils/rows"
+import { isNaturalSupplier, isOrderEditLocked, isProductionEditLocked, isReturnedLoss, isShopOrderRow, isSupplyProductRow, parsePurchaseLines, isSuperAdminRow, supplierDocument, syncIdIndex } from "@/features/admin/utils/rows"
 import { isSodaName, sodaImage } from "@/features/menu/data/products"
 import { visiblePaginationPages } from "@/features/menu/utils/pagination"
-import { loadOrders } from "@/features/orders/services/orders.service"
 import { isTransferPaymentMethod, panelPaymentLabel } from "@/features/orders/utils/orders"
 import { Ico } from "@/shared/components/icons"
 import PurchaseProjection from "@/features/admin/components/PurchaseProjection"
@@ -23,6 +22,10 @@ export default function GenericTable(adminState: AdminPanelState): ReactNode {
     ProductionStatusSelect,
     anulled,
     canDo,
+    pendingReturnOrders,
+    approveReturnExchange,
+    saleReturnBlock,
+    setFormData,
     getCategoryRecords,
     getCurrentDateTimeParts,
     getDeleteAssessment,
@@ -131,13 +134,12 @@ export default function GenericTable(adminState: AdminPanelState): ReactNode {
   const statusFiltered = beforeStatus.filter(
     ({ row }) => (!isProductionList || !prodStatus || orderStatus(row) === prodStatus) && (!quickTab || quickTab.test(row)),
   )
-  // Orders newest first, in order of arrival: shop and panel orders share the backend's id (shop code PED-<id>,
-  // panel row[13]); one not saved yet is the newest
-  const shopOrderIds = section === "pedidos" ? new Set(loadOrders().map((o) => o.id)) : null
-  // A shop order's [13] is its phone, not an id: its number comes from its code
-  const arrival = (row: Row) =>
-    shopOrderIds?.has(String(row[0])) ? Number(/(\d+)$/.exec(String(row[0]))?.[1]) || 0 : Number(row[13]) || Infinity
-  const filtered = shopOrderIds ? [...statusFiltered].sort((a, b) => arrival(b.row) - arrival(a.row)) : statusFiltered
+  // Shop orders carry their id in the code. Panel orders keep the id in their configured field.
+  const orderIdIndex = syncIdIndex("pedidos")
+  const arrival = (row: Row) => isShopOrderRow(row)
+    ? Number(/(\d+)$/.exec(String(row[0]))?.[1]) || 0
+    : Number(orderIdIndex === undefined ? undefined : row[orderIdIndex]) || Infinity
+  const filtered = section === "pedidos" ? [...statusFiltered].sort((a, b) => arrival(b.row) - arrival(a.row)) : statusFiltered
   tableOrder.current[section] = filtered.map(({ index }) => index).filter((index) => index >= 0)
   const cur = pg[section] || 0
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
@@ -149,15 +151,13 @@ export default function GenericTable(adminState: AdminPanelState): ReactNode {
   const visibleColumns = cfg.columns.filter(
     (_, index) => !(isProducto && index === 0),
   )
-  const getDisplayCellIndexes = (row: (string | number)[]) =>
-    isProducto
-      ? [0, 1, 2, 4]
-      : row
-          .map((_, index) => index)
-          .filter(
-            (index) =>
-              !cfg.hiddenCellIndexes?.includes(index) && index !== syncIdIndex(section),
-          )
+  const getDisplayCellIndexes = (row: Row) => {
+    if (section === "pedidos") return [0, 1, 6, 7, 8, 9]
+    if (isProducto) return [0, 1, 2, 4]
+    return row.map((_, index) => index).filter(
+      (index) => !cfg.hiddenCellIndexes?.includes(index) && index !== syncIdIndex(section),
+    )
+  }
   const getDisplayCells = (row: (string | number)[]) =>
     getDisplayCellIndexes(row).map((index) => row[index])
   const columnCount = Math.max(
@@ -339,6 +339,9 @@ export default function GenericTable(adminState: AdminPanelState): ReactNode {
     const usedBy = section === "cat-insumos" ? getCategoryRecords("cat-insumos", String(row[0] ?? "")).length : 0
     return (
       <div>
+        {section === "pedidos" && pendingReturnOrders.some((request) => request.id === String(row[0])) && (
+          <span className={chip} style={{ background: `${C.red}18`, color: C.red }}>Devolución solicitada</span>
+        )}
         {(isSupplyProduct || isLocalClient || isSuperAdmin) && (
           <span className={chip} style={{ background: `${C.mustard}18`, color: C.mustard }}>
             {isSuperAdmin ? "Superadministrador" : isLocalClient ? "Cliente de local" : "Lo preparamos nosotros"}
@@ -492,14 +495,10 @@ export default function GenericTable(adminState: AdminPanelState): ReactNode {
         {/* A sale comes from its order or is annulled; it isn't edited (no edit icon at all) */}
         {section === "ventas" || section === "devoluciones" ? null : !isAnulled &&
         canDo(section, "EDITAR") &&
-        // Once its production order exists (from «Confirmado» on) the order can't change
-        !(section === "pedidos" && (rows.produccion || []).some((op) => String(op[15] ?? "") === String(orderRow?.[0] ?? ""))) &&
+        !(section === "pedidos" && isOrderEditLocked(orderRow, rows.produccion)) &&
         !(section === "perdidas" && isReturnedLoss(rows.perdidas?.[rowIndex])) &&
         // An annulled purchase is history: not editable (its stock was already taken back)
         !(section === "compras" && !isStatusActive(rows.compras?.[rowIndex]?.[5])) &&
-        // Only while «Recibido» (before it's confirmed and sent to production) the order's products can change
-        !(section === "pedidos" && (!["Por confirmar", "Pendiente", "Recibido"].includes(String(orderRow?.[7] ?? "")) || ["Autorizada", "Enviada a producción"].includes(String(orderRow?.[9] ?? "")))) &&
-        // Editable until it goes «En cocina»
         !(section === "produccion" && isProductionEditLocked(rows.produccion?.[rowIndex])) ? (
           <button
             type="button"
@@ -511,7 +510,7 @@ export default function GenericTable(adminState: AdminPanelState): ReactNode {
           >
             {Ico.edit}
           </button>
-        ) : section === "pedidos" || (section === "produccion" && isPedidoProduction(rows.produccion?.[rowIndex])) ? null : (
+        ) : section === "pedidos" || (section === "produccion" && isProductionEditLocked(rows.produccion?.[rowIndex])) ? null : (
           // An order (or its production order) that can't be edited anymore shows no edit button at all
           disabledAction("Editar", Ico.edit)
         )}
@@ -780,6 +779,50 @@ export default function GenericTable(adminState: AdminPanelState): ReactNode {
           </button>
         )}
       </div>
+      {section === "devoluciones" && canDo("pedidos", "VER") && pendingReturnOrders.length > 0 && (
+        <section className="mb-4 space-y-2 rounded-xl border p-3" style={{ borderColor: t.border, background: t.card }}>
+          <h3 className="text-sm font-bold" style={{ color: t.text }}>Solicitudes de clientes pendientes</h3>
+          {pendingReturnOrders.map((request) => {
+            const orderIndex = (rows.pedidos || []).findIndex((row) => String(row[0]) === request.id)
+            const sale = (rows.ventas || []).find((row) => String(row[9]) === request.id && !saleReturnBlock(row))
+            return (
+              <div key={request.id} className="flex flex-wrap items-start justify-between gap-2 border-t py-2 text-sm" style={{ borderColor: t.border, color: t.text }}>
+                <div className="min-w-0 break-words">
+                  <div className="font-semibold">{request.id} · {request.client}</div>
+                  <div className="text-xs" style={{ color: t.muted }}>{request.reason}</div>
+                  {request.exchange && <div className="text-xs font-semibold">Cambio por {request.exchange.product} · crédito {fmt(request.exchange.credit)} · cobrar {fmt(request.exchange.difference)}</div>}
+                  {request.products?.map((line) => <div key={line.lineId} className="text-xs">{line.quantity} × {line.name}{line.note ? ` · ${line.note}` : ""}</div>)}
+                </div>
+                <div className="flex flex-wrap gap-3">
+                  {orderIndex >= 0 && (
+                    <button type="button" className="cursor-pointer text-xs font-semibold underline" onClick={() => openView("pedidos", orderIndex)}>
+                      Ver pedido
+                    </button>
+                  )}
+                  {request.exchange && canDo("pedidos", "EDITAR") && canDo("devoluciones", "CREAR") && (
+                    <button type="button" className="cursor-pointer text-xs font-semibold underline" onClick={() => approveReturnExchange(request.id, request.exchange!.difference)}>
+                      Aprobar cambio
+                    </button>
+                  )}
+                  {!request.exchange && sale && canDo("devoluciones", "CREAR") && (
+                    <button
+                      type="button"
+                      className="cursor-pointer text-xs font-semibold underline"
+                      style={{ color: C.mustard }}
+                      onClick={() => {
+                        openAdd("devoluciones")
+                        setFormData((current) => ({ ...current, "1": String(sale[0]), "3": request.reason }))
+                      }}
+                    >
+                      Registrar devolución
+                    </button>
+                  )}
+                </div>
+              </div>
+            )
+          })}
+        </section>
+      )}
       {quickTabs.length > 0 && (
         <div role="radiogroup" aria-label="Filtro rápido" className="-mt-1 mb-4 flex flex-wrap gap-1.5">
           {[{ label: "Todos", test: () => true }, ...quickTabs].map((tab) => {

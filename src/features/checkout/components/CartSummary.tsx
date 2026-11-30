@@ -1,10 +1,12 @@
 import { useState } from "react"
 import { activeCartItemsFirst, cartTotal, itemTotal } from "@/features/checkout/utils/cart"
+import { cartExtraUnavailable } from "@/features/menu/services/menu.service"
 import AddToCartModal from "@/features/menu/components/AddToCartModal"
-import { PRODUCTS, allMenuProducts, isSodaName } from "@/features/menu/data/products"
+import { ADDITIONS, PRODUCTS, allMenuProducts, hitFlavorNotePattern, isSodaName } from "@/features/menu/data/products"
+import { appAlert } from "@/shared/components/AppDialog"
 import { Ico } from "@/shared/components/icons"
 import { C } from "@/shared/styles/theme"
-import type { CartItem } from "@/shared/types"
+import type { CartItem, DeliveryInfo } from "@/shared/types"
 import { fmt } from "@/shared/utils/format"
 
 // ── Cart Summary (reusable) ────────────────────────────────────────────────────
@@ -13,11 +15,13 @@ export default function CartSummary({
   setCart,
   dark,
   showTotals = true,
+  deliveryMethod,
 }: {
   cart: CartItem[]
   setCart: React.Dispatch<React.SetStateAction<CartItem[]>>
   dark: boolean
   showTotals?: boolean
+  deliveryMethod?: DeliveryInfo["tipoEntrega"]
 }) {
   const TEXT = dark ? "#F4EEDC" : "#1A1714"
   const MUTED = dark ? "rgba(244,238,220,0.5)" : "rgba(30,30,30,0.5)"
@@ -47,7 +51,21 @@ export default function CartSummary({
     item.description ??
     PRODUCTS.find((product) => product.name === item.name)?.desc ??
     "Hamburguesa preparada al momento con ingredientes frescos."
-  const updateQty = (id: number, d: number) =>
+  const updateQty = (id: number, d: number) => {
+    const line = cart.find((item) => item.id === id)
+    if (d > 0 && line) {
+      const exceeded = ADDITIONS.find((addition) => {
+        if (addition.stock == null || !line.additions?.some((extra) => extra.name === addition.name)) return false
+        const requested = cart.reduce((total, item) =>
+          total + (item.qty + (item.id === id ? d : 0)) *
+            (item.additions?.filter((extra) => extra.name === addition.name).reduce((sum, extra) => sum + extra.qty, 0) ?? 0), 0)
+        return requested > addition.stock
+      })
+      if (exceeded) {
+        void appAlert(`Solo hay ${exceeded.stock} ${exceeded.stock === 1 ? "unidad" : "unidades"} de esta adición (${exceeded.name}).`, "Stock de la adición")
+        return
+      }
+    }
     setCart((c) =>
       activeCartItemsFirst(
         c.map((i) =>
@@ -55,6 +73,7 @@ export default function CartSummary({
         ),
       ),
     )
+  }
   const removeItem = (id: number) =>
     setCart((c) => c.filter((item) => item.id !== id))
   const orderedCart = activeCartItemsFirst(cart)
@@ -175,6 +194,21 @@ export default function CartSummary({
                   </button>
               </div>
             </div>
+            {item.additions?.filter((extra) => cartExtraUnavailable(extra.name)).map((extra, index) => (
+              <span key={`${extra.name}-${index}`} className="flex flex-wrap items-baseline gap-x-2 text-xs" style={{ color: C.red }}>
+                {extra.name} ya no está disponible.
+                <button
+                  type="button"
+                  aria-label={`Quitar ${extra.name} de ${item.name}`}
+                  className="cursor-pointer font-semibold underline"
+                  onClick={() => setCart((items) => items.map((line) => line.id === item.id
+                    ? { ...line, additions: line.additions?.filter((addition) => addition.name !== extra.name) }
+                    : line))}
+                >
+                  Quitar
+                </button>
+              </span>
+            ))}
             {expandedItemId === item.id && (
               <div
                 className="mt-3 pt-3 grid gap-3 text-xs sm:grid-cols-2"
@@ -246,10 +280,10 @@ export default function CartSummary({
                       Especificaciones para la cocina
                     </span>
                     <input
-                      value={item.note ?? ""}
-                      maxLength={200}
+                      value={(item.note ?? "").replace(hitFlavorNotePattern, "").trimStart()}
+                      maxLength={200 - (item.note?.match(hitFlavorNotePattern)?.[0].length ?? -1) - 1}
                       placeholder="Ej: carne bien asada, salsas aparte"
-                      onChange={(e) => setCart((c) => c.map((i) => (i.id === item.id ? { ...i, note: e.target.value } : i)))}
+                      onChange={(e) => setCart((c) => c.map((i) => (i.id === item.id ? { ...i, note: [i.note?.match(hitFlavorNotePattern)?.[0], e.target.value].filter(Boolean).join("\n") } : i)))}
                       className="w-full rounded-lg border px-2.5 py-2 text-xs outline-none"
                       style={{ borderColor: BORDER, color: TEXT, background: "transparent" }}
                     />
@@ -259,7 +293,7 @@ export default function CartSummary({
                       type="button"
                       onClick={() => setCart((c) => [
                         ...c.map((i) => (i.id === item.id ? { ...i, qty: i.qty - 1 } : i)),
-                        { ...item, id: Math.max(...c.map((i) => i.id)) + 1, qty: 1, note: "", without: [] },
+                        { ...item, id: Math.max(...c.map((i) => i.id)) + 1, qty: 1, note: item.note?.match(hitFlavorNotePattern)?.[0], without: [] },
                       ])}
                       className="mt-1.5 font-semibold cursor-pointer hover:underline"
                       style={{ color: C.mustard }}
@@ -301,13 +335,15 @@ export default function CartSummary({
       {editingItem && editingProduct && (
         <AddToCartModal
           product={editingProduct}
+          deliveryMethod={deliveryMethod}
+          cart={cart.filter((item) => item.id !== editingItem.id)}
           dark={dark}
           initial={{ qty: editingItem.qty, sauces: editingItem.sauces, additions: editingItem.additions, note: editingItem.note }}
           onClose={() => setEditingItem(null)}
           onAdd={(product, qty, sauces, additions, note) =>
             setCart((c) =>
               c.map((i) =>
-                i.id === editingItem.id ? { ...i, price: product.price, qty, sauces, additions, ...(note ? { note } : {}) } : i,
+                i.id === editingItem.id ? { ...i, price: product.price, qty, sauces, additions, note: note || undefined } : i,
               ),
             )
           }

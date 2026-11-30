@@ -86,6 +86,7 @@ export const orderFromDb = (p: DbRecord): Order => ({
     const product = allMenuProducts().find((x) => x.name === it.producto)
     return {
       id: i + 1,
+      orderLineId: Number(it.id_pedido_detalle) || undefined,
       name: it.producto,
       description: product?.desc,
       price: it.precio_unitario,
@@ -105,7 +106,20 @@ export const orderFromDb = (p: DbRecord): Order => ({
   productionAuthorized: p.produccion_autorizada,
   productionRecords: p.registros_produccion,
   history: p.historial,
-  returnRequest: p.devolucion ? { reason: String(p.devolucion.motivo ?? ""), requestedAt: String(p.devolucion.solicitada_en ?? "") } : undefined,
+  returnRequest: p.devolucion ? {
+    reason: String(p.devolucion.motivo ?? ""),
+    requestedAt: String(p.devolucion.solicitada_en ?? ""),
+    exchange: p.devolucion.cambio ? {
+      product: String(p.devolucion.cambio.producto),
+      price: Number(p.devolucion.cambio.precio),
+      credit: Number(p.devolucion.cambio.credito),
+      difference: Number(p.devolucion.cambio.diferencia),
+      newOrderId: Number(p.devolucion.cambio.id_pedido_nuevo) || undefined,
+    } : undefined,
+    products: p.devolucion.productos?.map((line: DbRecord) => ({
+      lineId: Number(line.id_pedido_detalle), name: String(line.producto), quantity: Number(line.cantidad), note: line.nota,
+    })),
+  } : undefined,
 })
 
 // Staff get every order; clients only their own
