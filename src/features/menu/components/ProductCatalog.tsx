@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { aboutIcon } from "@/features/landing/utils/aboutIcons"
-import { MENU_CATS, SODA_RE, TUNA_BURGER, allMenuProducts, beverageImage, isMegaGourmetWithToppings, sizeMl } from "@/features/menu/data/products"
+import { MENU_CATS, SODA_RE, TUNA_BURGER, allMenuProducts, beverageImage, isHitDrink, isMegaGourmetWithToppings, sizeMl } from "@/features/menu/data/products"
 import arepaMixtaImg from "@/imports/arepa-mixta.png"
 import megaTraditionalImg from "@/imports/megatradicional.jpg"
 import personalGourmetImg from "@/imports/gourmet-personal.png"

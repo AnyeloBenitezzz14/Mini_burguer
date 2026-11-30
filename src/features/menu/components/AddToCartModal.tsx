@@ -1,19 +1,14 @@
+import { appAlert } from "@/shared/components/AppDialog"
+import { ADDITION_PHOTOS, FRIES_COMBO, FRIES_COMBO_CATEGORIES, additionDescription } from "@/features/menu/data/additions"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { DELIVERY_BURGER_SAUCE_LIMIT, savedDeliveryMethod } from "@/features/checkout/utils/cart"
 import BeverageArt from "@/features/menu/components/BeverageArt"
-import { ADDITIONS, BEVERAGES, BEVERAGE_SIZES, MENU_EXTRAS, SAUCES, SODA_INFO, SODA_RE, allMenuProducts, beverageLabel, burgerDetails, hotDogDetails, isMegaGourmetWithToppings, isRedSauce, sizeMl, sodaInfo, sodaPrice } from "@/features/menu/data/products"
+import { ADDITIONS, BEVERAGES, BEVERAGE_SIZES, MENU_EXTRAS, SAUCES, SODA_INFO, SODA_RE, allMenuProducts, beverageLabel, burgerDetails, hotDogDetails, hitFlavorNotePattern, isHitDrink, isMegaGourmetWithToppings, isRedSauce, sizeMl, sodaInfo, sodaPrice } from "@/features/menu/data/products"
 import hitTropicalPhoto from "@/imports/bebidas/hit-frutas-tropicales.jpg"
 import hitMangoPhoto from "@/imports/bebidas/hit-mango.jpg"
 import hitMoraPhoto from "@/imports/bebidas/hit-mora.jpg"
 import hitOrangePineapplePhoto from "@/imports/bebidas/hit-naranja-pina.jpg"
 import sauceBowls from "@/imports/iconos-salsas.png"
-import cheesePhoto from "@/imports/adicion-queso.jpg"
-import baconPhoto from "@/imports/adicion-tocineta.jpg"
-import coleslawPhoto from "@/imports/adicion-ensalada.jpg"
-import pattyPhoto from "@/imports/adicion-carne.jpg"
-import sausagePhoto from "@/imports/adicion-salchicha.jpg"
-import onionPhoto from "@/imports/adicion-cebolla.jpg"
-import quailEggPhoto from "@/imports/adicion-huevo.jpg"
 import sauceSectionIcon from "@/imports/icono-salsas.png"
 import additionSectionIcon from "@/imports/icono-adiciones.png"
 import QtyStepper from "@/shared/components/QtyStepper"
@@ -31,8 +26,6 @@ const HIT_PHOTOS = {
 }
 const HIT_FLAVORS = Object.keys(HIT_PHOTOS) as (keyof typeof HIT_PHOTOS)[]
 const MEGA_GOURMET = /^(?:salchipapa )?mega gourmet$/
-const FRIES_COMBO = { name: "Combo con papas", qty: 1, price: 8000 }
-const FRIES_COMBO_CATEGORIES = new Set(["hamburguesas", "perros", "perras", "patacones", "arepa-rellena"])
 const TOPPING_CHOICES = ["Queso y tocineta", "Queso", "Tocineta"]
 const PRODUCT_TYPE_LABELS = new Map([
   ["hamburguesas", "Hamburguesa"],
@@ -58,28 +51,6 @@ const SAUCE_ICONS = new Map([
   ["mayonesa", { position: "52% 7%" }],
   ["bbq", { position: "94% 93%" }],
 ])
-const ADDITION_DESCRIPTIONS = new Map([
-  ["queso", "Queso fundido · 100 g"],
-  ["tocineta", "Tocineta crocante · 1 lonja"],
-  ["ensalada", "Ensalada de repollo · 200 g"],
-  ["carne", "Carne de hamburguesa · 90 g"],
-  ["salchicha x3", "Salchicha americana · 3 piezas"],
-  ["cebolla", "Cebolla caramelizada · 190 g"],
-  ["1 huevo", "Huevo de codorniz · 1 unidad"],
-  ["huevo", "Huevo de codorniz"],
-])
-
-const ADDITION_PHOTOS = new Map([
-  ["1 huevo", quailEggPhoto],
-  ["huevo", quailEggPhoto],
-  ["tocineta", baconPhoto],
-  ["carne", pattyPhoto],
-  ["queso", cheesePhoto],
-  ["salchicha x3", sausagePhoto],
-  ["ensalada", coleslawPhoto],
-  ["cebolla", onionPhoto],
-])
-
 const eggIcon = "M19 14.5a7 7 0 0 1-14 0C5 10 9 3 12 3s7 7 7 11.5Z M8 15c0 1.4.7 2.5 2 3"
 const ADDITION_ICONS = new Map([
   ["queso", "M3 12C4 8 7 5 11 4l10 8v3a2 2 0 0 0 0 4v1H3Z M3 12h18 M8 8h.1 M8 16a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z M15 16h.1"],
@@ -109,13 +80,6 @@ function AdditionIcon({ name, className }: { name: string; className: string }) 
       <path d={path} stroke={ADDITION_ICON_COLORS.get(key)} />
     </svg>
   )
-}
-
-const additionDescription = (name: string) => {
-  const key = normalizeName(name)
-  return ADDITION_DESCRIPTIONS.get(key)
-    || MENU_EXTRAS.find((extra) => normalizeName(extra.name) === key)?.desc
-    || "Porción extra"
 }
 
 export default function AddToCartModal({
@@ -180,6 +144,7 @@ export default function AddToCartModal({
   )
   const [beverageSize, setBeverageSize] = useState(BEVERAGE_SIZES[0]?.id ?? "")
   // Drink whose picture is shown big (click again to close)
+  const [infoAddition, setInfoAddition] = useState<string | null>(null)
   const [zoomBeverage, setZoomBeverage] = useState<string | null>(null)
   const isMenuExtra = ["salsas", "adiciones", "bebidas"].includes(product.cat)
   // [, sabor, tamaño] when the product is a soda («Gaseosa Coca-Cola (1.5 L)»)
@@ -190,7 +155,19 @@ export default function AddToCartModal({
     const savedFlavor = hitFlavorNotePattern.exec(initial?.note ?? "")?.[1]?.trim()
     return HIT_FLAVORS.find((flavor) => flavor === savedFlavor) ?? ""
   })
-  const productPhoto = isHit ? HIT_PHOTOS[hitFlavor] : product.img
+  const renderHitFlavor = () => (
+    <select
+      aria-label="Sabor del Hit"
+      value={hitFlavor}
+      onChange={(event) => setHitFlavor(HIT_FLAVORS.find((flavor) => flavor === event.target.value) ?? "")}
+      className="mt-1 w-full max-w-44 rounded-lg px-2 py-1.5 text-xs font-semibold"
+      style={{ color: TEXT, background: CARD, border: `1px solid ${BORDER}` }}
+    >
+      <option value="" disabled>Selecciona el sabor</option>
+      {HIT_FLAVORS.map((flavor) => <option key={flavor}>{flavor}</option>)}
+    </select>
+  )
+  const productPhoto = isHit && hitFlavor ? HIT_PHOTOS[hitFlavor] : product.img
   const usesNaturalPhotoRatio = !!productPhoto && (product.cat === "perros" || product.cat === "perras")
   const productType = PRODUCT_TYPE_LABELS.get(product.cat)
   const nameWords = normalizeName(product.name).split(/[^a-z]+/)
@@ -251,6 +228,12 @@ export default function AddToCartModal({
   const offersFriesCombo = FRIES_COMBO_CATEGORIES.has(product.cat)
   const hasFriesCombo = offersFriesCombo && addQtys[FRIES_COMBO.name] === 1
   const friesComboTotal = hasFriesCombo ? FRIES_COMBO.price : 0
+  const otherDrinks = MENU_EXTRAS.filter((item) => item.cat === "bebidas" && !SODA_RE.test(item.name) && (!item.soldOut || isHitDrink(item.name)))
+  const selectedOtherDrinks = otherDrinks.map((drink) => ({
+    name: drink.name,
+    qty: Math.min(addQtys[drink.name] || 0, addMax(drink)),
+    price: drink.price,
+  })).filter((drink) => drink.qty > 0)
   const beverageTotal = BEVERAGES.reduce(
     (total, flavor) =>
       total +
@@ -700,7 +683,7 @@ export default function AddToCartModal({
                   style={{ border: `1.5px solid ${C.mustard}`, background: selSauces.length === SAUCES.length ? C.mustard : "transparent", color: selSauces.length === SAUCES.length ? "#fff" : C.mustard }}
                 >
                   {selSauces.length === SAUCES.length ? "Quitar todas" : "Elegir todas las salsas"}
-                </button>}
+                </button>
                 <div role="group" aria-label="Salsas" className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
                   {SAUCES.map((s) => {
                     const on = selSauces.includes(s)

@@ -1,3 +1,5 @@
+import hitMoraImg from "@/imports/bebidas/hit-mora.jpg"
+import { FRIES_COMBO } from "@/features/menu/data/additions"
 import arepaMixtaImg from "@/imports/arepa-mixta.png"
 import arepaSencillaImg from "@/imports/arepa-sencilla.png"
 import arepaEspecialImg from "@/imports/arepa-especial.png"
@@ -18,7 +20,7 @@ import mediumHotDogImg from "@/imports/perro-mediano.png"
 import granPerraImg from "@/imports/gran-perra.png"
 import perraPequenaImg from "@/imports/perra-pequena.png"
 import superPerraImg from "@/imports/perra.jpg"
-import { ADDITIONS, BEVERAGES, BEVERAGE_ORDER, BEVERAGE_SIZES, EXTRA_CATS, GOURMET_AREPA, MEGA_TRADITIONAL_NAME, MENU_CAT_ID, MENU_EXTRAS, MENU_PRODUCT_DESCRIPTIONS, MIXED_STUFFED_AREPA, PERRA_DETAILS, PERSONAL_GOURMET_NAME, PRODUCTS, SALCHIPAPA_DETAILS, SAUCES, SODA_INFO, SODA_RE, allMenuProducts, beverageImage, currentCategory, burgerDetails, burgerMenuKey, hotDogDetails, isMegaGourmetWithToppings, isRedSauce, sizeMl } from "@/features/menu/data/products"
+import { ADDITIONS, BEVERAGES, BEVERAGE_ORDER, BEVERAGE_SIZES, EXTRA_CATS, GOURMET_AREPA, MEGA_TRADITIONAL_NAME, MENU_CAT_ID, MENU_EXTRAS, MENU_PRODUCT_DESCRIPTIONS, MIXED_STUFFED_AREPA, PERRA_DETAILS, PERSONAL_GOURMET_NAME, PRODUCTS, SALCHIPAPA_DETAILS, SAUCES, SODA_INFO, SODA_RE, allMenuProducts, beverageImage, currentCategory, burgerDetails, burgerMenuKey, hotDogDetails, isHitDrink, isMegaGourmetWithToppings, isRedSauce, sizeMl } from "@/features/menu/data/products"
 import { api, imageUrl } from "@/shared/services/api"
 import type { CartItem, CatalogItem } from "@/shared/types"
 import { fmt, normalizeName } from "@/shared/utils/format"
@@ -64,6 +66,24 @@ const retiredHotDogs = new Set([
 ])
 
 const catalogNamesByProductId = new Map<number, string>()
+const menuAdditions = [...ADDITIONS]
+const catalogNamesByAddition = new Map<string, string>()
+const additionKey = (name: string) => normalizeName(name).replace(/^huevo$/, "1 huevo")
+const currentCartExtra = (name: string) => {
+  const key = additionKey(name)
+  return [...ADDITIONS, FRIES_COMBO].find((addition) => additionKey(addition.name) === key) ??
+    MENU_EXTRAS.find((product) => product.cat === "bebidas" && normalizeName(product.name) === key)
+}
+
+export const cartExtraUnavailable = (name: string) => {
+  if (!menuLoaded) return false
+  const extra = currentCartExtra(name)
+  return !extra || ("stock" in extra && extra.stock === 0) || ("soldOut" in extra && !!extra.soldOut)
+}
+
+export const orderAdditionName = (name: string) =>
+  catalogNamesByAddition.get(additionKey(name)) ?? name
+
 const menuBurgers = PRODUCTS.filter((product) => product.cat === "hamburguesas")
 const isBurgerCategory = (item: CatalogItem) => normalizeName(item.categoria) === "hamburguesas"
 const salchipapaMenuNames = new Map([
@@ -103,12 +123,15 @@ export async function loadMenu() {
   const soldOut = new Set(sodaStock.filter((g) => g.agotada).map((g) => normalizeName(g.nombre)))
   const stockOf = new Map(sodaStock.map((g) => [normalizeName(g.nombre), g.stock]))
   // The route also brings the additions' stock (they are bought in Compras like the sodas)
-  const additions = inCat("Adiciones").map((p) => ({
-    name: p.nombre,
-    price: p.precio,
-    stock: stockOf.get(normalizeName(p.nombre)),
+  const catalogAdditions = inCat("Adiciones")
+  catalogNamesByAddition.clear()
+  ADDITIONS.splice(0, ADDITIONS.length, ...menuAdditions.map((addition) => {
+    const key = additionKey(addition.name)
+    const record = catalogAdditions.find((item) => additionKey(item.nombre) === key)
+    if (!record) return addition
+    catalogNamesByAddition.set(key, record.nombre)
+    return { ...addition, stock: stockOf.get(normalizeName(record.nombre)) }
   }))
-  ADDITIONS.splice(0, ADDITIONS.length, ...additions)
   SODA_INFO.clear()
   if (sodaProducts.length) {
     sodaProducts.forEach((s) =>
@@ -207,6 +230,12 @@ export async function loadMenu() {
       }
     }),
   )
+<<<<<<< HEAD
+  if (!PRODUCTS.some((p) => normalizeName(p.name) === gourmetArepaName)) {
+    PRODUCTS.push(GOURMET_AREPA)
+  }
+  menuLoaded = true
+=======
   menuLoaded = true
 }
 
@@ -228,6 +257,7 @@ export const cartExtraUnavailable = (name: string) => {
   if (!menuLoaded) return false
   const extra = currentCartExtra(name)
   return !extra || extra.stock === 0 || ("soldOut" in extra && !!extra.soldOut)
+>>>>>>> origin/develop
 }
 
 export const refreshCartProducts = (items: CartItem[]) => {
