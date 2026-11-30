@@ -78,6 +78,8 @@ export function clientOrderToPanelRow(order: Order, products: (string | number)[
       quantity: item.qty,
       unitPrice: item.price,
       ...(item.sauces?.length ? { sauces: item.sauces } : {}),
+      // «Sin cebolla · bien asada»: la cocina lo ve en su orden y lo quitado no sale del stock
+      ...(item.note?.trim() ? { note: item.note.trim() } : {}),
     }
     return [
       mainLine,

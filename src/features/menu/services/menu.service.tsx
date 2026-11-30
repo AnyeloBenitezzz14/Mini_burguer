@@ -230,10 +230,34 @@ export async function loadMenu() {
       }
     }),
   )
+<<<<<<< HEAD
   if (!PRODUCTS.some((p) => normalizeName(p.name) === gourmetArepaName)) {
     PRODUCTS.push(GOURMET_AREPA)
   }
   menuLoaded = true
+=======
+  menuLoaded = true
+}
+
+// Without the backend's catalog nobody knows which products have their ingredients: the built-in list isn't shown
+// (once a catalog arrived, the last one stays)
+export function hideUnverifiedMenu() {
+  if (menuLoaded) return
+  PRODUCTS.splice(0, PRODUCTS.length)
+  MENU_EXTRAS.splice(0, MENU_EXTRAS.length)
+}
+
+const currentCartExtra = (name: string) => {
+  const key = normalizeName(name)
+  return ADDITIONS.find((addition) => normalizeName(addition.name) === key) ??
+    MENU_EXTRAS.find((product) => product.cat === "bebidas" && normalizeName(product.name) === key)
+}
+
+export const cartExtraUnavailable = (name: string) => {
+  if (!menuLoaded) return false
+  const extra = currentCartExtra(name)
+  return !extra || extra.stock === 0 || ("soldOut" in extra && !!extra.soldOut)
+>>>>>>> origin/develop
 }
 
 export const refreshCartProducts = (items: CartItem[]) => {

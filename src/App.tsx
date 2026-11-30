@@ -13,7 +13,11 @@ const LandingPage = lazy(() => import("@/features/landing/pages/LandingPage"))
 const LicensesPage = lazy(() => import("@/features/landing/pages/LicensesPage"))
 const GuestMenuPage = lazy(() => import("@/features/menu/pages/GuestMenuPage"))
 import { addCartItem, cleanCart, kitchenNote } from "@/features/checkout/utils/cart"
+<<<<<<< HEAD
 import { loadMenu, orderAdditionName, orderProductName, refreshCartProducts } from "@/features/menu/services/menu.service"
+=======
+import { hideUnverifiedMenu, loadMenu, refreshCartProducts } from "@/features/menu/services/menu.service"
+>>>>>>> origin/develop
 import { loadOrders, orderFromDb, refreshOrders, saveOrders } from "@/features/orders/services/orders.service"
 import { orderDbId } from "@/features/orders/utils/orders"
 const ProfilePage = lazy(() => import("@/features/profile/pages/ProfilePage"))
@@ -51,16 +55,12 @@ function AppRoutes() {
   const cartKey = user ? `cart:${user.email.toLowerCase()}` : "cart"
   useEffect(() => saveLS(cartKey, cart), [cart, cartKey])
 
-  // Menu comes from the backend; if it can't be reached, the built-in PRODUCTS stay
+  // Menu comes from the backend's catalog, which leaves out every product with an ingredient that isn't enough.
+  // Without it nothing unverified is shown; it reloads when the tab comes back and every 2 minutes while visible,
+  // so a product whose ingredient runs out disappears without reloading the page.
+  // shortcut: polling every 2 min; push it over SSE (like the panel) if it must be instant
   const [, setMenuVersion] = useState(0)
   useEffect(() => {
-    loadMenu()
-      .then(() => {
-        setMenuVersion((v) => v + 1)
-        setCart(refreshCartProducts)
-        window.dispatchEvent(new Event("products-refreshed"))
-      })
-      .catch((err) => console.warn("No se pudo cargar el menú del backend:", err))
     const refreshProducts = () => {
       loadMenu()
         .then(() => {
@@ -68,10 +68,24 @@ function AppRoutes() {
           setCart(refreshCartProducts)
           window.dispatchEvent(new Event("products-refreshed"))
         })
-        .catch((err) => console.warn("No se pudo actualizar el menú del backend:", err))
+        .catch((err) => {
+          console.warn("No se pudo cargar el menú del backend:", err)
+          hideUnverifiedMenu()
+          setMenuVersion((v) => v + 1)
+        })
     }
+    refreshProducts()
+    const whenVisible = () => {
+      if (document.visibilityState === "visible") refreshProducts()
+    }
+    const timer = window.setInterval(whenVisible, 2 * 60 * 1000)
     window.addEventListener("products-updated", refreshProducts)
-    return () => window.removeEventListener("products-updated", refreshProducts)
+    document.addEventListener("visibilitychange", whenVisible)
+    return () => {
+      window.clearInterval(timer)
+      window.removeEventListener("products-updated", refreshProducts)
+      document.removeEventListener("visibilitychange", whenVisible)
+    }
   }, [])
 
   // Listen for admin user updates from the AdminProfilePage
