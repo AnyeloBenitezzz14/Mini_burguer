@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from "react"
 import { MOD_CFG, PRODUCTION_STATUSES, QUICK_FILTERS, TABLE_FILTERS } from "@/features/admin/config/modules"
-import { isNaturalSupplier, isOrderEditLocked, isProductionEditLocked, isReturnedLoss, isShopOrderRow, isSupplyProductRow, parsePurchaseLines, isSuperAdminRow, supplierDocument, syncIdIndex } from "@/features/admin/utils/rows"
+import { isNaturalSupplier, isProductionEditLocked, isReturnedLoss, isShopOrderRow, isSupplyProductRow, parsePurchaseLines, isSuperAdminRow, supplierDocument, syncIdIndex } from "@/features/admin/utils/rows"
 import { isSodaName, sodaImage } from "@/features/menu/data/products"
 import { visiblePaginationPages } from "@/features/menu/utils/pagination"
 import { isTransferPaymentMethod, panelPaymentLabel } from "@/features/orders/utils/orders"
@@ -492,10 +492,10 @@ export default function GenericTable(adminState: AdminPanelState): ReactNode {
             {Ico.eye}
           </button>
         ) : disabledAction("Ver detalle", Ico.eye)}
-        {/* A sale comes from its order or is annulled; it isn't edited (no edit icon at all) */}
-        {section === "ventas" || section === "devoluciones" ? null : !isAnulled &&
+        {/* A sale comes from its order or is annulled; it isn't edited (no edit icon at all). An order isn't edited
+            from the panel either: it moves through its status and is seen in its detail */}
+        {section === "ventas" || section === "devoluciones" || section === "pedidos" ? null : !isAnulled &&
         canDo(section, "EDITAR") &&
-        !(section === "pedidos" && isOrderEditLocked(orderRow, rows.produccion)) &&
         !(section === "perdidas" && isReturnedLoss(rows.perdidas?.[rowIndex])) &&
         // An annulled purchase is history: not editable (its stock was already taken back)
         !(section === "compras" && !isStatusActive(rows.compras?.[rowIndex]?.[5])) &&
@@ -510,8 +510,8 @@ export default function GenericTable(adminState: AdminPanelState): ReactNode {
           >
             {Ico.edit}
           </button>
-        ) : section === "pedidos" || (section === "produccion" && isProductionEditLocked(rows.produccion?.[rowIndex])) ? null : (
-          // An order (or its production order) that can't be edited anymore shows no edit button at all
+        ) : section === "produccion" && isProductionEditLocked(rows.produccion?.[rowIndex]) ? null : (
+          // A production order that can't be edited anymore shows no edit button at all
           disabledAction("Editar", Ico.edit)
         )}
         {section === "perdidas" && (() => {
