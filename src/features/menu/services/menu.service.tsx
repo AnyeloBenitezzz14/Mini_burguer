@@ -169,6 +169,14 @@ export async function loadMenu() {
   menuLoaded = true
 }
 
+// Without the backend's catalog nobody knows which products have their ingredients: the built-in list isn't shown
+// (once a catalog arrived, the last one stays)
+export function hideUnverifiedMenu() {
+  if (menuLoaded) return
+  PRODUCTS.splice(0, PRODUCTS.length)
+  MENU_EXTRAS.splice(0, MENU_EXTRAS.length)
+}
+
 const currentCartExtra = (name: string) => {
   const key = normalizeName(name)
   return ADDITIONS.find((addition) => normalizeName(addition.name) === key) ??
