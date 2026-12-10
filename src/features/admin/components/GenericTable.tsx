@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from "react"
 import { MOD_CFG, PRODUCTION_STATUSES, QUICK_FILTERS, TABLE_FILTERS } from "@/features/admin/config/modules"
-import { isNaturalSupplier, isProductionEditLocked, isReturnedLoss, isShopOrderRow, isSupplyProductRow, parsePurchaseLines, isSuperAdminRow, supplierDocument, syncIdIndex } from "@/features/admin/utils/rows"
+import { isAdminRole, isNaturalSupplier, isProductionEditLocked, isReturnedLoss, isShopOrderRow, isSupplyProductRow, parsePurchaseLines, isSuperAdminRow, supplierDocument, syncIdIndex } from "@/features/admin/utils/rows"
 import { isSodaName, sodaImage } from "@/features/menu/data/products"
 import { visiblePaginationPages } from "@/features/menu/utils/pagination"
 import { isTransferPaymentMethod, panelPaymentLabel } from "@/features/orders/utils/orders"
@@ -500,7 +500,9 @@ export default function GenericTable(adminState: AdminPanelState): ReactNode {
         !(section === "perdidas" && isReturnedLoss(rows.perdidas?.[rowIndex])) &&
         // An annulled purchase is history: not editable (its stock was already taken back)
         !(section === "compras" && !isStatusActive(rows.compras?.[rowIndex]?.[5])) &&
-        !(section === "produccion" && isProductionEditLocked(rows.produccion?.[rowIndex])) ? (
+        !(section === "produccion" && isProductionEditLocked(rows.produccion?.[rowIndex])) &&
+        // The administrator role always has every permission: nothing to edit
+        !(section === "roles" && isAdminRole(rows.roles?.[rowIndex]?.[0])) ? (
           <button
             type="button"
             title="Editar"

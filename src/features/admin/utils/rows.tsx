@@ -260,6 +260,11 @@ export const parsePurchaseLines = (value: string | number | undefined) =>
     .filter(([name]) => name)
     .map(([name, quantity, unitPrice, pack]) => ({ name, quantity: Number(quantity) || 0, unitPrice: Number(unitPrice) || 0, pack: pack || "" }))
 
+// The administrator role (today named «Administradoras» in the database) has every permission and isn't edited;
+// recognized in its variants, like the backend's esRolAdmin
+export const isAdminRole = (name: unknown) =>
+  /^administrador(a|as|es)?$/i.test(String(name ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").trim())
+
 // Backend role names are uppercase (ADMINISTRADOR); the admin shows them as "Administrador"
 export const roleLabel = (name: string) => name.toLowerCase().replace(/(^|\s)\S/g, (c) => c.toUpperCase())
 
