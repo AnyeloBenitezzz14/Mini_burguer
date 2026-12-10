@@ -7,6 +7,7 @@ import { loadOrders, proofSrc } from "@/features/orders/services/orders.service"
 import { APPROVAL_MIN, ORDER_STEPS, isSplitModality, isTransferPaymentMethod, panelPaymentLabel } from "@/features/orders/utils/orders"
 import FieldError from "@/shared/components/FieldError"
 import UserHistory from "@/features/admin/components/UserHistory"
+import ProductCategoryIcon from "@/features/admin/components/ProductCategoryIcon"
 import SuggestInput from "@/features/admin/components/SuggestInput"
 import { Ico } from "@/shared/components/icons"
 import ZoomableImage from "@/shared/components/ZoomableImage"
@@ -1418,12 +1419,19 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
               className="flex flex-wrap items-center justify-between gap-2 rounded-xl px-4 py-3 sm:col-span-2"
               style={{ background: t.cardAlt, border: `1px solid ${t.border}` }}
             >
-              <div className="min-w-0">
-                <div className="text-[10px] font-semibold uppercase tracking-wide" style={{ color: t.muted }}>
-                  {purchaseEntity.name}
-                </div>
-                <div className="text-base font-bold break-words" style={{ color: t.text }}>
-                  {String(row[0] ?? "—")}
+              <div className="flex min-w-0 items-center gap-3">
+                {isProductCategory && (
+                  <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-xl bg-[color-mix(in_srgb,var(--brand-gold)_12%,transparent)] text-[var(--brand-gold)] [&>*]:size-6">
+                    <ProductCategoryIcon category={String(row[0] ?? "")} />
+                  </span>
+                )}
+                <div className="min-w-0">
+                  <div className="text-[10px] font-semibold uppercase tracking-wide" style={{ color: t.muted }}>
+                    {purchaseEntity.name}
+                  </div>
+                  <div className="text-base font-bold break-words" style={{ color: t.text }}>
+                    {String(row[0] ?? "—")}
+                  </div>
                 </div>
               </div>
               {statusValue && (
@@ -1516,13 +1524,13 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
                       <img
                         src={fallbackProductPhoto || imgPreview}
                         alt={String(row[0] ?? "")}
-                        className="max-h-[300px] w-full rounded-2xl object-contain"
+                        className="mx-auto block h-auto max-h-[300px] w-auto max-w-full rounded-3xl"
                       />
                     )}
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold" style={{ background: `${C.mustard}14`, color: C.mustard }}>
-                          <span className="flex h-4 w-4 items-center justify-center">{Ico.burger}</span>
+                          <span aria-hidden="true" className="flex size-4 shrink-0 items-center justify-center text-[var(--brand-gold)]"><ProductCategoryIcon category={String(row[1] ?? "")} /></span>
                           {String(row[1] || "Sin categoría")}
                         </span>
                         {statusValue && (
@@ -1836,7 +1844,7 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
                     ) : (
                       <>
                         <div className="mb-0.5 flex items-center gap-2">
-                          <span className="flex h-7 w-7 items-center justify-center rounded-lg" style={{ background: `${C.mustard}14`, color: C.mustard }}>
+                          <span aria-hidden="true" className="flex size-7 shrink-0 items-center justify-center rounded-lg" style={{ background: "color-mix(in srgb, var(--brand-gold) 13%, transparent)", color: "var(--brand-gold)" }}>
                             {Ico.preparation}
                           </span>
                           <span className="text-[11px] font-bold uppercase tracking-wider" style={{ color: C.mustard }}>
