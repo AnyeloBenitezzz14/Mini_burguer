@@ -127,7 +127,9 @@ function AppRoutes() {
       }, live.signal)
     // Clients hear at once when the admin changes one of their orders
     else listenEvents("/pedidos/mios/eventos", refresh, live.signal)
-    const interval = window.setInterval(refresh, 15000)
+    // Changes arrive at once over the events above; this is only a safety net if the stream drops (it was every 15 s:
+    // each tab re-read every order from the database 4 times a minute)
+    const interval = window.setInterval(refresh, 60000)
     window.addEventListener("focus", refresh)
     document.addEventListener("visibilitychange", onVisibilityChange)
     return () => {

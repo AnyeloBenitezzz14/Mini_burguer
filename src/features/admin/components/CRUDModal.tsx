@@ -1258,9 +1258,11 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
               {inline && PAGE_FORMS[modal.section]}
             </button>
           )}
-          <h3 className="font-semibold text-base" style={{ color: t.text }}>
+          <h3 className="text-[15px] font-medium" style={{ color: t.text }}>
             {isRoles
               ? modal.mode === "add" ? "Nuevo rol" : modal.mode === "edit" ? "Editar rol" : "Detalle del rol"
+              : isReturns
+              ? modal.mode === "add" ? "Nueva devolución" : modal.mode === "edit" ? "Editar devolución" : "Detalle de la devolución"
               : purchaseEntity
               ? modal.mode === "add"
                 ? `${purchaseEntity.fem ? "Nueva" : "Nuevo"} ${purchaseEntity.name}`
@@ -3913,7 +3915,7 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
                 const lines = getSaleOrderLines(sale ?? null).filter((line) => !line.parentId)
                 const date = new Date(`${String(sale?.[3] ?? "").slice(0, 10)}T00:00:00`)
                 return (
-                  <div key="1" className="flex min-w-0 flex-col gap-2 rounded-2xl px-4 py-3 sm:col-span-2" style={{ border: `1px solid ${fieldValidationError ? C.red : t.border}` }}>
+                  <div key="1" className="flex min-w-0 flex-col gap-2 rounded-2xl px-4 py-3 sm:col-span-2" style={{ background: t.cardAlt, border: `1px solid ${fieldValidationError ? C.red : t.border}` }}>
                     {!isView && (
                       <label className="flex min-w-0 flex-col gap-1 text-xs font-semibold" style={{ color: fieldValidationError ? C.red : t.muted }}>
                         Busca la venta *

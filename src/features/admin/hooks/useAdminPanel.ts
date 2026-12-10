@@ -584,6 +584,8 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
         if (statusOnly) spec.reloads?.forEach(loadModule)
         // Re-read people from the backend: e.g. a new client gets its app account there («Tiene cuenta en la app»)
         if (sec === "clientes" || sec === "usuarios") loadModule(sec)
+        // The server sets a sale's/return's code and totals (from its order/sale): show what it saved
+        if (isNew && (sec === "ventas" || sec === "devoluciones")) loadModule(sec)
         if (statusOnly) {
           if (sec !== "producto") return null
           return loadModule(sec).then(() => {
