@@ -7051,7 +7051,8 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
               {Ico.undo} Registrar devolución
             </button>
           )}
-          {isView && !isProduction && (isPurchaseModule || isProduct) && !isSupplyProductView && !isSales && !isReturns && modal.idx !== null && !anulled[modal.section]?.has(modal.idx) && statusValue !== "Anulado" && modal.section !== "roles" && canDo(modal.section, "EDITAR") && !(modal.section === "perdidas" && isReturnedLoss(row ?? undefined)) && (
+          {/* An order past «Confirmado» (en cocina, en camino, entregado, cancelado) is no longer edited from its detail */}
+          {isView && !isProduction && (isPurchaseModule || isProduct) && !isSupplyProductView && !isSales && !isReturns && modal.idx !== null && !anulled[modal.section]?.has(modal.idx) && statusValue !== "Anulado" && modal.section !== "roles" && canDo(modal.section, "EDITAR") && !(modal.section === "perdidas" && isReturnedLoss(row ?? undefined)) && !(modal.section === "pedidos" && !["", "Por confirmar", "Pendiente", "Recibido", "Confirmado"].includes(String(row?.[7] ?? ""))) && (
             <button
               onClick={() => openEdit(modal.section, modal.idx!)}
               className="flex-1 py-2.5 rounded-xl text-sm font-bold cursor-pointer hover:opacity-90"
