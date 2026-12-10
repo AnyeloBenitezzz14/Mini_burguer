@@ -2,6 +2,9 @@ import { useEffect, useLayoutEffect, useRef } from "react"
 import { MOD_CFG, PRODUCTION_STATUSES, QUICK_FILTERS, TABLE_FILTERS } from "@/features/admin/config/modules"
 import { isAdminRole, isNaturalSupplier, isProductionEditLocked, isReturnedLoss, isShopOrderRow, isSupplyProductRow, parsePurchaseLines, isSuperAdminRow, supplierDocument, syncIdIndex } from "@/features/admin/utils/rows"
 import { isSodaName, sodaImage } from "@/features/menu/data/products"
+import SauceIcon from "@/features/menu/components/SauceIcon"
+import FriesIcon from "@/features/menu/components/FriesIcon"
+import { FRIES_COMBO } from "@/features/menu/data/additions"
 import { visiblePaginationPages } from "@/features/menu/utils/pagination"
 import { isTransferPaymentMethod, panelPaymentLabel } from "@/features/orders/utils/orders"
 import { Ico } from "@/shared/components/icons"
@@ -96,6 +99,14 @@ export default function GenericTable(adminState: AdminPanelState): ReactNode {
   const catalogPhotos = new Map(catalogRows.map(({ index, photo }) => [index, photo]))
   const productPhoto = (index: number, name: Row[number]) =>
     catalogPhotos.get(index) || prodImgs[index] || sodaImage(name)
+  const renderProductImage = (index: number, row: Row) => {
+    if (row[0] === FRIES_COMBO.name && normalizeName(row[1]) === "adiciones") {
+      return <span className="grid size-full place-items-center"><FriesIcon className="size-6 text-[#B48700]" /></span>
+    }
+    if (normalizeName(row[1]) === "salsas") return <SauceIcon name={String(row[0])} />
+    const src = productPhoto(index, row[0])
+    return src ? <img src={src} alt="" className="h-full w-full object-cover" /> : null
+  }
   const indexedRows = isProducto ? catalogRows : (rows[section] || []).map((row, index) => ({ row, index }))
   const sRows =
     section === "usuarios"
@@ -1032,13 +1043,7 @@ export default function GenericTable(adminState: AdminPanelState): ReactNode {
                           className="h-10 w-10 flex-shrink-0 overflow-hidden rounded-lg"
                           style={{ background: t.input }}
                         >
-                          {productPhoto(originalIndex, row[0]) ? (
-                            <img
-                              src={productPhoto(originalIndex, row[0])}
-                              alt=""
-                              className="h-full w-full object-cover"
-                            />
-                          ) : null}
+                          {renderProductImage(originalIndex, row)}
                         </div>
                       </td>
                     )}
@@ -1128,13 +1133,7 @@ export default function GenericTable(adminState: AdminPanelState): ReactNode {
                         className="h-11 w-11 flex-shrink-0 overflow-hidden rounded-xl"
                         style={{ background: t.input }}
                       >
-                        {productPhoto(originalIndex, row[0]) ? (
-                          <img
-                            src={productPhoto(originalIndex, row[0])}
-                            alt=""
-                            className="h-full w-full object-cover"
-                          />
-                        ) : null}
+                        {renderProductImage(originalIndex, row)}
                       </div>
                     )}
                     <div className="min-w-0 flex-1 text-sm font-semibold leading-snug break-words [overflow-wrap:anywhere]">

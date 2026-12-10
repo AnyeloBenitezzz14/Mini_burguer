@@ -12,8 +12,8 @@ const ClientApp = lazy(() => import("@/features/client/pages/ClientApp"))
 const LandingPage = lazy(() => import("@/features/landing/pages/LandingPage"))
 const LicensesPage = lazy(() => import("@/features/landing/pages/LicensesPage"))
 const GuestMenuPage = lazy(() => import("@/features/menu/pages/GuestMenuPage"))
-import { addCartItem, cleanCart } from "@/features/checkout/utils/cart"
-import { cartOrderItems, hideUnverifiedMenu, loadMenu, refreshCartProducts } from "@/features/menu/services/menu.service"
+import { addCartItem, cleanCart, kitchenNote } from "@/features/checkout/utils/cart"
+import { hideUnverifiedMenu, loadMenu, orderAdditionName, orderProductName, refreshCartProducts } from "@/features/menu/services/menu.service"
 import { loadOrders, orderFromDb, refreshOrders, saveOrders } from "@/features/orders/services/orders.service"
 import { orderDbId } from "@/features/orders/utils/orders"
 const ProfilePage = lazy(() => import("@/features/profile/pages/ProfilePage"))

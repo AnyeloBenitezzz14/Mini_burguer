@@ -382,14 +382,6 @@ export const PRODUCTS: Product[] = [
     badge: "Gourmet",
   },
   {
-    id: 20,
-    name: "Salchipapa Mega Gourmet Q+T",
-    ...SALCHIPAPA_DETAILS["mega gourmet con queso y tocineta"],
-    img: "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2e/Salchipapa_Coste%C3%B1a.jpg/500px-Salchipapa_Coste%C3%B1a.jpg",
-    cat: "salchipapas",
-    badge: "",
-  },
-  {
     id: 21,
     name: PERSONAL_GOURMET_NAME,
     ...SALCHIPAPA_DETAILS["especial gourmet"],
