@@ -190,6 +190,22 @@ export function buildProductionRows(
   ]
 }
 
+// A production order was created with its first state (an order's one at «Confirmado») and updated with its last one;
+// older rows rewrote [5] at every change, so the history is the source and [4]-[7] only the fallback
+export function productionTimes(row: (string | number)[]) {
+  let history: { date?: string; time?: string }[] = []
+  try {
+    const parsed = JSON.parse(String(row[12] ?? "[]"))
+    if (Array.isArray(parsed)) history = parsed.filter((h) => h?.date && h?.time)
+  } catch { /* no history */ }
+  const first = history[0]
+  const last = history[history.length - 1]
+  return {
+    created: { date: String(first?.date ?? row[4] ?? ""), time: String(first?.time ?? row[5] ?? "") },
+    updated: { date: String(last?.date ?? row[6] ?? ""), time: String(last?.time ?? row[7] ?? "") },
+  }
+}
+
 export const isActiveStatus = (v: string | number | undefined) =>
   !["Inactivo", "Inactiva", "Anulado", "Anulada"].includes(String(v ?? ""))
 

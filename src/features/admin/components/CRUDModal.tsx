@@ -1,7 +1,7 @@
 import { Fragment } from "react"
 import { MOD_CFG, NATURAL_SUPPLIER_KEYS, PAGE_VIEWS, NATURAL_SUPPLIER_VIEW_KEYS, nextPaymentStatus, PURCHASE_ENTITIES, RETURNED_LOSS, STOCK_ORIGIN } from "@/features/admin/config/modules"
 import { DB_SYNC } from "@/features/admin/services/sync.service"
-import { derivePedidoPayment, isActiveStatus, isAdminRole, isSupplyProductRow, isCounterClientRow, isNaturalSupplier, isReturnedLoss, isStaffRole, parseMainSupplies, parseMixedPurchasePack, parsePurchaseLines, saleTypeOf, supplierDocument } from "@/features/admin/utils/rows"
+import { derivePedidoPayment, isActiveStatus, isAdminRole, isSupplyProductRow, productionTimes, isCounterClientRow, isNaturalSupplier, isReturnedLoss, isStaffRole, parseMainSupplies, parseMixedPurchasePack, parsePurchaseLines, saleTypeOf, supplierDocument } from "@/features/admin/utils/rows"
 import { ADDITION_PRODUCT, PRODUCTS, SAUCES, SODA_PRODUCT, SODA_RE, allMenuProducts, currentCategory, isHitDrink, isSodaName, isStockedExtra, sodaImage } from "@/features/menu/data/products"
 import { loadOrders, proofSrc } from "@/features/orders/services/orders.service"
 import { APPROVAL_MIN, ORDER_STEPS, isSplitModality, isTransferPaymentMethod, panelPaymentLabel } from "@/features/orders/utils/orders"
@@ -6146,6 +6146,7 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
               .map((title, g) => ({ title, list: items.filter((item) => groupOf(item) === g) }))
               .filter((group) => group.list.length)
             const history = parseProductionHistory(row[12])
+            const times = productionTimes(row)
             const status = String(row[8] || "Recibido")
             // Shop orders keep [15] = order code and [16] = comment; orders made in the panel keep the comment in [15]
             const orderCode = /^PED-/i.test(String(row[15] ?? "")) ? String(row[15]) : ""
@@ -6249,8 +6250,8 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
                   <div className="grid grid-cols-2 gap-2">
                     {info("Estado", status, status === "Producto no conforme" ? C.red : ["En camino", "Entregado"].includes(status) ? "#2E7D60" : t.text)}
                     {info(orderCode ? "Pedido" : "Prioridad", orderCode || `#${String(row[3] ?? "—")}`)}
-                    {info("Creada", `${shortDate(row[4])} · ${shortTime(row[5])}`)}
-                    {info("Actualizada", `${shortDate(row[6])} · ${shortTime(row[7])}`)}
+                    {info("Creada", `${shortDate(times.created.date)} · ${shortTime(times.created.time)}`)}
+                    {info("Actualizada", `${shortDate(times.updated.date)} · ${shortTime(times.updated.time)}`)}
                   </div>
                   {row[9] ? info("Salida de producción", String(row[9]), C.mustard) : null}
                   {comment ? (
