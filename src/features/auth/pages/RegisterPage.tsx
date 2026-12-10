@@ -4,6 +4,7 @@ import AccessBackButton from "@/features/auth/components/AccessBackButton"
 import AccessLogo from "@/features/auth/components/AccessLogo"
 import AuthLayout from "@/features/auth/components/AuthLayout"
 import AuthPhotoBackground from "@/features/auth/components/AuthPhotoBackground"
+import DataPolicyCheck from "@/features/auth/components/DataPolicyCheck"
 import PasswordChecklist from "@/features/auth/components/PasswordChecklist"
 import PinCodeField from "@/features/auth/components/PinCodeField"
 import { requestRegistrationCode, verifyRegistrationCode } from "@/features/auth/services/auth.service"
@@ -39,6 +40,7 @@ export default function RegisterPage({
     phone: "",
     pass: "",
     pass2: "",
+    acceptData: false,
   })
   const { errors, touch, tried, setTried } = useLiveErrors(validateRegister(form))
   const upd = (k: keyof typeof form) => (v: string) =>
@@ -315,6 +317,7 @@ export default function RegisterPage({
               />
             </div>
             <PasswordChecklist pass={form.pass} pass2={form.pass2} strict={!!errors.pass} />
+            <DataPolicyCheck checked={form.acceptData} onChange={(v) => setForm((current) => ({ ...current, acceptData: v }))} error={errors.acceptData} />
             <FieldError msg={serverErr} />
             <button
               type="submit"
