@@ -382,7 +382,7 @@ export default function AddToCartModal({
     const prevOverflow = document.body.style.overflow
     document.body.style.overflow = "hidden"
     // One history step for this page (StrictMode runs effects twice: don't add a second one)
-    if (!window.history.state?.productPage) window.history.pushState({ productPage: true }, "")
+    if (!window.history.state?.productPage) window.history.pushState({ ...window.history.state, productPage: true }, "")
     const onPop = () => { if (!window.history.state?.productPage) closeRef.current() }
     // Escape closes the small window on top first (a drink's picture, an addition), then the product
     const onKey = (e: KeyboardEvent) => {
