@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState } from "react"
 import { aboutIcon } from "@/features/landing/utils/aboutIcons"
-import { MENU_CATS, SODA_RE, TUNA_BURGER, allMenuProducts, beverageImage, isHitDrink, isMegaGourmetWithToppings, sizeMl } from "@/features/menu/data/products"
+import { MENU_CATS, TUNA_BURGER, beverageImage } from "@/features/menu/data/products"
 import arepaMixtaImg from "@/imports/arepa-mixta.png"
 import megaTraditionalImg from "@/imports/megatradicional.jpg"
 import personalGourmetImg from "@/imports/gourmet-personal.png"
+import { getCatalogProducts } from "@/features/menu/utils/catalogProducts"
 import { visiblePaginationPages } from "@/features/menu/utils/pagination"
 import { Ico } from "@/shared/components/icons"
 import { ITEMS_PER_PAGE } from "@/shared/constants"
 import { C } from "@/shared/styles/theme"
 import type { Product } from "@/shared/types"
-import { fmt, normalizeName } from "@/shared/utils/format"
+import { normalizeName } from "@/shared/utils/format"
 import { STORE_HOURS_LABEL, isStoreOpen, nextOpeningLabel } from "@/shared/utils/storeHours"
 
 const productPhotoFraming = new Map([
@@ -36,15 +37,22 @@ export default function ProductCatalog({
   dark,
   paginate = true,
   compact = false,
+  menuSearch,
 }: {
   onAddClick: (p: Product) => void
   dark: boolean
   paginate?: boolean
   compact?: boolean
+  menuSearch?: string
 }) {
   const [activeCat, setActiveCat] = useState("todos")
-  const [search, setSearch] = useState("")
+  const [localSearch, setSearch] = useState("")
+  const search = normalizeName(menuSearch ?? localSearch)
   const [pg, setPg] = useState(0)
+  useEffect(() => {
+    setPg(0)
+    if (menuSearch) setActiveCat("todos")
+  }, [menuSearch])
   // Rechecked every minute so the "Tienda cerrada" notice appears and goes away by itself
   const [now, setNow] = useState(() => new Date())
   useEffect(() => {
@@ -79,37 +87,14 @@ export default function ProductCatalog({
   const BORDER = dark ? "rgba(244,238,220,0.08)" : "rgba(30,30,30,0.08)"
   const hoursText = dark ? "#DCD0B6" : "#65513A"
   const hoursAccent = dark ? "#E8C76D" : "#805F0B"
-  // Additions and sauces are chosen inside a product, not sold alone. A soda without stock isn't shown, and the
-  // sodas show one card per flavour («Gaseosa Coca-Cola, desde $3.000»): tapping it opens its smallest size in
-  // stock, and the window lets you pick the others
-  const sodaCardOpens = new Map<Product, Product>()
-  const catalogProducts = allMenuProducts()
-    .filter((product) =>
-      !["adiciones", "salsas"].includes(product.cat) && (!product.soldOut || (product.cat === "bebidas" && isHitDrink(product.name))) && !isMegaGourmetWithToppings(product),
-    )
-    .flatMap((product) => {
-      const soda = SODA_RE.exec(product.name)
-      if (!soda) return [product]
-      const sizes = allMenuProducts()
-        .filter((p) => !p.soldOut && SODA_RE.exec(p.name)?.[1] === soda[1])
-        .sort((a, b) => sizeMl(SODA_RE.exec(a.name)![2]) - sizeMl(SODA_RE.exec(b.name)![2]))
-      if (sizes[0] !== product) return []
-      const card: Product = {
-        ...product,
-        name: `Gaseosa ${soda[1]}`,
-        priceStr: sizes.length > 1 ? `Desde ${fmt(Math.min(...sizes.map((p) => p.price)))}` : product.priceStr,
-        desc: `${sizes.map((p) => SODA_RE.exec(p.name)![2]).join(" · ")}`,
-      }
-      sodaCardOpens.set(card, product)
-      return [card]
-    })
+  const { catalogProducts, sodaCardOpens } = getCatalogProducts()
   const openProduct = (p: Product) => onAddClick(sodaCardOpens.get(p) ?? p)
   const filtered = catalogProducts.filter(
     (p) =>
       (activeCat === "todos" || p.cat === activeCat) &&
       (!search ||
-        p.name.toLowerCase().includes(search.toLowerCase()) ||
-        p.desc.toLowerCase().includes(search.toLowerCase())),
+        normalizeName(p.name).includes(search) ||
+        normalizeName(p.desc).includes(search)),
   )
   const sortedProducts = [...filtered]
   const orderProducts = (category: Product["cat"], names: string[]) => {
@@ -159,7 +144,7 @@ export default function ProductCatalog({
       <div
         ref={categoriesRef}
         data-menu-categories-visible={categoriesVisible}
-        className={`-mx-1 flex flex-wrap gap-x-2 gap-y-3 border-b px-1 pt-2 sm:gap-x-3 ${compact ? "mb-3" : "mb-6"}`}
+        className={`-mx-1 flex flex-wrap gap-x-2 gap-y-3 border-b px-1 pt-2 sm:gap-x-3 [.landing-page_&]:justify-center ${compact ? "mb-3" : "mb-6"}`}
         style={{ borderColor: BORDER }}
         role="tablist"
         aria-label="Categorías del menú"
@@ -195,7 +180,7 @@ export default function ProductCatalog({
                 style={{
                   background: active ? `var(--landing-gold, linear-gradient(135deg, ${C.amber}, ${C.mustard}))` : dark ? "rgba(244,238,220,0.08)" : C.cream,
                   boxShadow: active
-                    ? dark ? `0 8px 18px -8px ${gold}` : "0 6px 18px 2px rgba(237, 188, 35, 0.40)"
+                    ? dark ? `0 8px 18px -8px ${gold}` : `0 6px 18px 2px color-mix(in srgb, ${gold} 40%, transparent)`
                     : dark ? "none" : "0 6px 14px -10px rgba(25,21,18,0.55)",
                 }}
               >
@@ -212,7 +197,7 @@ export default function ProductCatalog({
               </span>
               <span
                 className={`whitespace-nowrap font-bold tracking-wide transition-colors ${compact ? "text-sm" : "text-sm md:text-base"}`}
-                style={{ fontFamily: "League Spartan, sans-serif", color: active ? gold : TEXT, opacity: active ? 1 : 0.78 }}
+                style={{ fontFamily: "League Spartan, sans-serif", color: active ? `var(--landing-gold-text, ${gold})` : TEXT, opacity: active ? 1 : 0.78 }}
               >
                 {cat.label}
               </span>
@@ -263,39 +248,41 @@ export default function ProductCatalog({
         </div>
       )}
       {/* Search in catalog */}
-      <div
-        data-menu-search-theme={dark ? "dark" : undefined}
-        className={`menu-search-control flex w-full items-center gap-2 rounded-full px-3 ${compact ? "mb-3 py-2" : "mb-5 py-2.5"} sm:max-w-md`}
-        style={{
-          background: dark ? "#211D17" : "#fff",
-          border: `1.5px solid ${dark ? "#80652F" : gold}`,
-        }}
-      >
-        <span>{Ico.search}</span>
-        <input
-          placeholder="Buscar en el menú..."
-          value={search}
-          onChange={(e) => {
-            setSearch(e.target.value)
-            setPg(0)
+      {menuSearch === undefined && (
+        <div
+          data-menu-search-theme={dark ? "dark" : undefined}
+          className={`menu-search-control flex w-full items-center gap-2 rounded-full px-3 ${compact ? "mb-3 py-2" : "mb-5 py-2.5"} sm:max-w-md`}
+          style={{
+            background: dark ? "#211D17" : "#fff",
+            border: `1.5px solid ${dark ? "#80652F" : gold}`,
           }}
-          className="min-w-0 flex-1 bg-transparent text-sm outline-none"
-          style={{ color: dark ? TEXT : C.dark }}
-        />
-        {search && (
-          <button
-            type="button"
-            aria-label="Limpiar búsqueda"
-            onClick={() => {
-              setSearch("")
+        >
+          <span>{Ico.search}</span>
+          <input
+            placeholder="Buscar en el menú..."
+            value={localSearch}
+            onChange={(e) => {
+              setSearch(e.target.value)
               setPg(0)
             }}
-            className="search-clear text-sm cursor-pointer"
-          >
-            ×
-          </button>
-        )}
-      </div>
+            className="min-w-0 flex-1 bg-transparent text-sm outline-none"
+            style={{ color: dark ? TEXT : C.dark }}
+          />
+          {localSearch && (
+            <button
+              type="button"
+              aria-label="Limpiar búsqueda"
+              onClick={() => {
+                setSearch("")
+                setPg(0)
+              }}
+              className="search-clear text-sm cursor-pointer"
+            >
+              ×
+            </button>
+          )}
+        </div>
+      )}
       {/* Count */}
       <p className={`${compact ? "mb-2 text-xs" : "mb-4 text-sm"}`} style={{ color: MUTED }}>
         {filtered.length} productos
@@ -321,50 +308,49 @@ export default function ProductCatalog({
           >
             <div className="relative aspect-[1312/1199] w-full overflow-hidden">
               {p.img && <img src={p.img} alt={p.name} className={`absolute h-full ${productPhotoClass(p)}`} />}
+              <div
+                className={`absolute inset-0 flex flex-col items-center justify-center bg-[#242424]/80 text-center opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-within:opacity-100 ${compact ? "p-2" : "p-3"}`}
+              >
+                {p.badge && (
+                  <span
+                    className={`font-label rounded-full px-2 py-0.5 font-bold ${compact ? "mb-1 text-[10px]" : "mb-2 text-xs"}`}
+                    style={{ background: "var(--brand-gold-gradient)", color: "var(--brand-gold-ink)" }}
+                  >
+                    {p.badge}
+                  </span>
+                )}
+                <div className={`font-price text-white ${compact ? "mb-0.5 text-base" : "mb-1 text-lg"}`}>
+                  {p.priceStr}
+                </div>
+                {p.desc && (
+                  <p
+                    className={`leading-tight ${compact ? "mb-1 line-clamp-2 text-[10px]" : "mb-3 text-sm leading-relaxed"}`}
+                    style={{ color: "rgba(255,255,255,0.85)" }}
+                  >
+                    {p.desc}
+                  </p>
+                )}
+                <button
+                  type="button"
+                  disabled={p.soldOut}
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    openProduct(p)
+                  }}
+                  className={`cursor-pointer rounded-full font-bold hover:opacity-90 disabled:cursor-not-allowed ${compact ? "px-3 py-1 text-xs" : "px-4 py-2 text-sm"}`}
+                  style={{ background: gold, color: goldInk, opacity: p.soldOut ? 0.55 : 1 }}
+                >
+                  {p.soldOut ? "Agotado" : "+ Agregar"}
+                </button>
+              </div>
             </div>
             <div
               className={compact ? "px-2 py-1.5" : "px-3 py-2.5"}
-              style={{ background: C.mustard, color: "#fff" }}
+              style={{ background: gold, color: goldInk }}
             >
               <div className={`truncate font-bold leading-tight ${compact ? "text-xs" : "text-sm"}`}>
                 {p.name}{p.soldOut && " · Agotado"}
               </div>
-            </div>
-            <div
-              className={`absolute inset-0 flex flex-col items-center justify-center text-center opacity-0 transition-opacity duration-300 group-hover:opacity-100 ${compact ? "p-2" : "p-3"}`}
-              style={{ background: "rgba(10,8,5,0.85)" }}
-            >
-              {p.badge && (
-                <span
-                  className={`font-label rounded-full px-2 py-0.5 font-bold ${compact ? "mb-1 text-[10px]" : "mb-2 text-xs"}`}
-                  style={{ background: "var(--brand-gold-gradient)", color: "var(--brand-gold-ink)" }}
-                >
-                  {p.badge}
-                </span>
-              )}
-              <div className={`font-price text-white ${compact ? "mb-0.5 text-base" : "mb-1 text-lg"}`}>
-                {p.priceStr}
-              </div>
-              {p.desc && (
-                <p
-                  className={`leading-tight ${compact ? "mb-1 line-clamp-2 text-[10px]" : "mb-3 text-sm leading-relaxed"}`}
-                  style={{ color: "rgba(255,255,255,0.85)" }}
-                >
-                  {p.desc}
-                </p>
-              )}
-              <button
-                type="button"
-                disabled={p.soldOut}
-                onClick={(event) => {
-                  event.stopPropagation()
-                  openProduct(p)
-                }}
-                className={`cursor-pointer rounded-full font-bold hover:opacity-90 disabled:cursor-not-allowed ${compact ? "px-3 py-1 text-xs" : "px-4 py-2 text-sm"}`}
-                style={{ background: C.mustard, color: "#fff", opacity: p.soldOut ? 0.55 : 1 }}
-              >
-                {p.soldOut ? "Agotado" : "+ Agregar"}
-              </button>
             </div>
           </div>
         ))}

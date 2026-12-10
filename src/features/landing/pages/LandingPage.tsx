@@ -4,10 +4,12 @@ import hotDogHeroImg from "@/imports/landing-perro.jpg"
 import salchipapaHeroImg from "@/imports/landing-salchipapa.jpg"
 import chuzoHeroImg from "@/imports/landing-chuzo.jpg"
 import arepasHeroImg from "@/imports/landing-arepas.jpg"
-import pataconHeroImg from "@/imports/landing-patacon.jpg"
+import pataconHeroImg from "@/imports/landing-patacon.png"
+import howItWorksImg from "@/imports/landing-como-funciona.png"
 import storyBelloImg from "@/imports/story-bello.jpg"
 import deliveryIcon from "@/imports/icono-domicilios.png"
 import marinatedOnionIcon from "@/imports/icono-cebolla-marinada.png"
+import freshlyPreparedIcon from "@/imports/icono-preparado-al-momento.png"
 import orderIcon from "@/imports/icono-pedido-paso-1.png"
 import preparationIcon from "@/imports/icono-pedido-paso-2.png"
 import storefrontIcon from "@/imports/icono-pedido-paso-3.png"
@@ -16,7 +18,6 @@ import { addCartItem } from "@/features/checkout/utils/cart"
 import { ABOUT_ICONS, aboutIcon } from "@/features/landing/utils/aboutIcons"
 import AddToCartModal from "@/features/menu/components/AddToCartModal"
 import ProductCatalog from "@/features/menu/components/ProductCatalog"
-import ReviewsCarousel from "@/features/landing/components/ReviewsCarousel"
 import SiteFooter from "@/features/landing/components/SiteFooter"
 import SiteHeader from "@/shared/components/SiteHeader"
 import { Ico } from "@/shared/components/icons"
@@ -52,6 +53,7 @@ export default function LandingPage({
 }) {
   const [cartNotice, showCartNotice] = useCartNotice()
   const [dark, setDark] = useState(false)
+  const [menuSearch, setMenuSearch] = useState("")
   const [heroSlide, setHeroSlide] = useState(0)
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
@@ -126,6 +128,11 @@ export default function LandingPage({
     >
       <SiteHeader
         overlay
+        menuSearch={{
+          value: menuSearch,
+          onChange: setMenuSearch,
+          onSubmit: () => document.getElementById("menu")?.scrollIntoView({ behavior: "smooth" }),
+        }}
         account={account}
         dark={dark}
         onToggleDark={() => setDark(!dark)}
@@ -154,29 +161,23 @@ export default function LandingPage({
             />
           </div>
         ))}
-        <div
-          className="absolute inset-0"
-          style={{
-            background:
-              "linear-gradient(90deg, rgba(10,8,5,0.9) 0%, rgba(10,8,5,0.78) 36%, rgba(10,8,5,0.38) 70%, rgba(10,8,5,0.18) 100%)",
-          }}
-        />
-        <div className="relative z-10 max-w-7xl mx-auto px-5 sm:px-8 w-full pt-20 pb-16">
-          <div className="max-w-[28rem]">
+        <div aria-hidden="true" className="landing-hero-shade pointer-events-none absolute inset-0" />
+        <div className="relative z-10 mx-auto w-full max-w-7xl px-5 pb-16 pt-28 [text-shadow:0_1px_3px_#080604,0_2px_12px_#080604] sm:px-8 lg:pt-40">
+          <div className="max-w-[34rem]">
             <div
-              className="landing-enter landing-enter-1 inline-flex items-center gap-2 mb-5 text-base font-semibold"
-              style={{ color: "var(--landing-gold)" }}
+              className="landing-enter landing-enter-1 mb-5 inline-flex items-center gap-2 rounded-full border border-current/40 bg-[#221508]/75 px-3 py-1.5 text-sm font-semibold sm:text-base"
+              style={{ color: "var(--landing-gold-text)" }}
             >
-              <span className="mr-1 inline-flex align-middle">{Ico.fire}</span>
-              <span >Desde 2013 en Bello, Antioquia</span>
+              <span aria-hidden="true" className="inline-flex">{Ico.mapPin}</span>
+              <span>Desde 2013 en Bello, Antioquia</span>
             </div>
             <h1
               className="landing-display-title landing-enter landing-enter-2"
               style={{
                 fontFamily: '"Alfa Slab One", Rockwell, Georgia, serif',
                 fontWeight: 400,
-                fontSize: "clamp(2.25rem,5vw,4.5rem)",
-                lineHeight: 1.08,
+                fontSize: "clamp(2.5rem, 6.5vw, 5.25rem)",
+                lineHeight: 1.05,
                 color: "#FAF3E0",
                 letterSpacing: "0.015em",
                 wordSpacing: "0.04em",
@@ -185,118 +186,122 @@ export default function LandingPage({
             >
               <span style={{ fontSize: "1.02em" }}>EL SABOR QUE</span>
               <br />
-              <span className="landing-gold-shimmer landing-gold-shimmer-hero">TE REÚNE</span>
+              <span style={{ color: "var(--landing-gold-text)" }}>
+                TE REÚNE
+              </span>
             </h1>
             <p
-              className="landing-enter landing-enter-3 mt-5 mb-8 text-lg sm:text-xl leading-relaxed"
+              className="landing-enter landing-enter-3 mt-5 mb-8 max-w-[29rem] text-lg leading-relaxed sm:text-2xl"
               style={{
                 color: "#fff",
-                maxWidth: "400px",
-                fontWeight: 300,
+                fontWeight: 400,
               }}
             >
               Mini burgers artesanales preparadas al momento con ingredientes
               frescos. Local y domicilio en Bello.
             </p>
-            <div className="landing-enter landing-enter-4 flex items-center gap-8 mt-8">
+            <div className="landing-enter landing-enter-4 mt-8 flex items-center gap-6 sm:gap-10">
               {[
-                ["4,4", "Calificación"],
-                ["77+", "Reseñas"],
-                ["13+", "Años"],
-              ].map(([val, lbl], i) => (
+                { val: "4,4", lbl: "Calificación", icon: Ico.star },
+                { val: "77+", lbl: "Reseñas", icon: Ico.orders },
+                { val: "13+", lbl: "Años", icon: Ico.clock },
+              ].map(({ val, lbl, icon }) => (
                 <div key={lbl}>
                   <div
-                    className="font-black text-2xl"
+                    className="flex items-center gap-1.5 text-2xl font-black sm:gap-2 sm:text-3xl"
                     style={{
                       fontFamily: "League Spartan, sans-serif",
-                      color: "var(--landing-gold)",
+                      color: "var(--landing-gold-text)",
                     }}
                   >
-                    {val}
+                    <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-full bg-[#221508]/75 sm:size-8 [&>svg]:size-4">{icon}</span>
+                    <span>{val}</span>
                   </div>
                   <div
-                    className="text-base"
-                    style={{ color: "rgba(250,243,224,0.78)" }}
+                    className="text-base sm:text-lg"
+                    style={{ color: "#FAF3E0" }}
                   >
                     {lbl}
                   </div>
                 </div>
               ))}
             </div>
+            <a
+              href="#menu"
+              className="landing-order-button landing-explore-button landing-enter landing-enter-4 mt-6 inline-flex min-h-11 items-center gap-3 px-5 py-2.5 font-semibold [text-shadow:none] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--landing-gold)]"
+            >
+              Explorar menú <span aria-hidden="true">→</span>
+            </a>
           </div>
         </div>
       </section>
 
-      {/* PROMO BANNERS */}
-      <section className="py-6 px-5 sm:px-8" style={{ background: BG }}>
-        <div className="max-w-7xl mx-auto grid sm:grid-cols-2 gap-4">
-          <div
-            data-reveal
-            className="landing-reveal landing-promo-card flex items-center gap-4 rounded-[2rem] border px-5 py-5 sm:gap-5 sm:rounded-full sm:px-8"
-            style={{
-              background: dark ? "#33231F" : "linear-gradient(120deg, #FFFCF4, #F8EAE4)",
-              borderColor: dark ? "#57362E" : "#EBD8D0",
-            }}
-          >
-            <div
-              className="flex size-12 shrink-0 items-center justify-center rounded-full"
-              style={{ background: "#34201A" }}
+      <section aria-label="Beneficios de tu pedido" className="px-5 py-6 sm:px-8" style={{ background: BG }}>
+        <div className="mx-auto grid max-w-7xl gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {[
+            {
+              title: "Domicilios por toda la zona",
+              detail: "Consulta la cobertura y el costo del envío al realizar tu pedido.",
+              icon: deliveryIcon,
+            },
+            {
+              title: "Cebolla Marinada",
+              detail: "Nuestra especialidad · 100% gratis",
+              icon: marinatedOnionIcon,
+            },
+            {
+              title: "Gaseosa de cortesía",
+              detail: "Si pides en el local, te regalamos un vasito de gaseosa.",
+              icon: (
+                <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
+                  <path d="M6 3h20l-2.7 24.5a2 2 0 0 1-2 1.7H10.7a2 2 0 0 1-2-1.7L6 3Z" fill="currentColor" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+                  <path d="M8 11c5 3 10-3 16-.5L22.2 27a1 1 0 0 1-1 .8H10.8a1 1 0 0 1-1-.8L8 11Z" fill="#130D0B" />
+                  <path d="m12 17 2-1 1.1 2.2-2 1Zm5 5.5 2-1 1 2.2-2 1Z" fill="#493328" />
+                </svg>
+              ),
+            },
+            {
+              title: "Preparado al momento",
+              detail: "Preparamos tu pedido al momento con ingredientes frescos.",
+              icon: freshlyPreparedIcon,
+            },
+          ].map(({ title, detail, icon }, index) => (
+            <article
+              key={title}
+              data-reveal
+              className="landing-reveal landing-promo-card flex items-center gap-3 rounded-3xl border px-4 py-3.5"
+              style={{
+                background: dark ? "#211D17" : "#FFFCF6",
+                borderColor: dark ? "#423622" : "#EFE5D4",
+                animationDelay: `${index * 70}ms`,
+              }}
             >
               <span
                 aria-hidden="true"
-                className="size-8 bg-[linear-gradient(150deg,#F55B49_15%,#FFD65C_85%)]"
-                style={{ mask: `url("${deliveryIcon}") center / contain no-repeat` }}
-              />
-            </div>
-            <div>
-              <div
-                className="font-extrabold text-lg sm:text-xl"
-                style={{ fontFamily: "League Spartan, sans-serif", color: TEXT }}
+                className="grid size-11 shrink-0 place-items-center rounded-2xl bg-[linear-gradient(145deg,#51392C,#291B14_75%)] text-[var(--landing-gold)]"
               >
-                Domicilios por toda la zona
+                {typeof icon === "string" ? (
+                  <span className="size-8 bg-current" style={{ mask: `url("${icon}") center / contain no-repeat` }} />
+                ) : icon}
+              </span>
+              <div>
+                <h3 className="text-lg font-bold leading-tight">{title}</h3>
+                <p className="mt-0.5 text-sm leading-snug" style={{ color: dark ? "#D7C8AF" : "#635749" }}>
+                  {detail}
+                </p>
               </div>
-              <div className="mt-1 text-sm leading-relaxed sm:text-base" style={{ color: TEXT }}>
-                Consulta la cobertura y el costo del envío al realizar tu pedido.
-              </div>
-            </div>
-          </div>
-          <div
-            data-reveal
-            className="landing-reveal landing-promo-card landing-promo-onion flex items-center gap-4 rounded-[2rem] border px-5 py-5 sm:gap-5 sm:rounded-full sm:px-8"
-            style={{
-              background: dark ? "#32281A" : "linear-gradient(120deg, #FFFCF4, #F8EED5)",
-              borderColor: dark ? "#584729" : "#EADBB5",
-            }}
-          >
-            <div
-              className="flex size-12 shrink-0 items-center justify-center rounded-full"
-              style={{ background: "#352817" }}
-            >
-              <img src={marinatedOnionIcon} alt="" className="size-8 object-contain" />
-            </div>
-            <div>
-              <div
-                className="font-extrabold text-lg sm:text-xl"
-                style={{ fontFamily: "League Spartan, sans-serif", color: TEXT }}
-              >
-                Cebolla Marinada
-              </div>
-              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm leading-relaxed sm:text-base" style={{ color: TEXT }}>
-                Nuestra especialidad
-                <strong className="rounded-full px-2.5 py-0.5 text-xs" style={{ background: "#F3E4BD", color: "#6C4E09" }}>100% gratis</strong>
-              </div>
-            </div>
-          </div>
+            </article>
+          ))}
         </div>
       </section>
 
       {/* MENU SECTION */}
-      <section id="menu" className="py-12 sm:py-20" style={{ background: BG }}>
+      <section id="menu" className="scroll-mt-20 py-12 sm:py-20 md:scroll-mt-24" style={{ background: BG }}>
         <div className="max-w-7xl mx-auto px-5 sm:px-8">
           <div className="mb-8">
             <div
               className="mb-2 text-lg font-semibold"
-              style={{ color: "var(--brand-gold)" }}
+              style={{ color: "var(--landing-gold-text)" }}
             >
               <span >Nuestro Menú</span>
             </div>
@@ -311,10 +316,11 @@ export default function LandingPage({
                 letterSpacing: "-0.02em",
               }}
             >
-              Todo lo que <span style={{ color: C.red }}>preparamos</span>
+              Todo lo que <span style={{ color: "var(--landing-gold-text)" }}>preparamos</span>
             </h2>
           </div>
           <ProductCatalog
+            menuSearch={menuSearch}
             dark={dark}
             onAddClick={(p) => setAddProduct(p)}
           />
@@ -350,24 +356,18 @@ export default function LandingPage({
 
       {/* CÓMO FUNCIONA */}
       <section
-        className="py-16 sm:py-24 px-5 sm:px-8"
-        style={{ background: dark ? "#0A0805" : C.dark }}
+        aria-labelledby="como-funciona"
+        className="landing-how-section"
       >
-        <div className="max-w-5xl mx-auto">
+        <div className="landing-how-content">
           <h2
+            id="como-funciona"
             data-reveal
-            className="landing-display-title landing-reveal mb-10"
-            style={{
-              fontFamily: "League Spartan, sans-serif",
-              fontWeight: 800,
-              color: "#FAF3E0",
-              fontSize: "clamp(2rem,6vw,3.5rem)",
-              letterSpacing: "-0.02em",
-            }}
+            className="landing-display-title landing-reveal mb-5 text-[clamp(2.25rem,3.8vw,4.75rem)] leading-none text-[#FAF3E0] lg:mb-7"
           >
-            ¿Cómo <span style={{ color: "var(--landing-gold)" }}>funciona?</span>
+            ¿Cómo <span style={{ color: "var(--landing-gold-text)" }}>funciona?</span>
           </h2>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-3 xl:gap-5">
             {[
               {
                 n: "01",
@@ -388,34 +388,25 @@ export default function LandingPage({
               <div
                 data-reveal
                 key={i}
-                className="landing-reveal landing-how-card p-6 sm:p-8 rounded-2xl"
-                style={{
-                  background: [`rgba(182,140,28,0.17)`, `rgba(165,65,49,0.2)`, `rgba(58,109,94,0.23)`][i],
-                }}
+                className="landing-reveal landing-how-card"
               >
-                <span className={`landing-how-food landing-how-food-${i + 1}`} aria-hidden="true">
+                <span className="landing-how-food" aria-hidden="true">
                   <span
-                    className="size-8 bg-current"
+                    className="size-8 bg-current xl:size-10"
                     style={{ mask: `url("${[orderIcon, preparationIcon, storefrontIcon][i]}") center / contain no-repeat` }}
                   />
                 </span>
-                <div
-                  className="font-black text-5xl mb-4"
-                  style={{
-                    fontFamily: "League Spartan, sans-serif",
-                    color: ["var(--brand-gold)", "#E67B66", "#7FBBA8"][i],
-                  }}
-                >
+                <div className="landing-display-title mb-2 text-[clamp(2.25rem,2.9vw,3.75rem)] leading-none text-[var(--step-accent)]">
                   {s.n}
                 </div>
                 <h3
-                    className="landing-display-title font-semibold text-2xl mb-2"
+                  className="landing-display-title mb-2 text-[clamp(1.5rem,1.65vw,2rem)] leading-tight"
                   style={{ color: "#FAF3E0" }}
                 >
                   {s.t}
                 </h3>
                 <p
-                  className="max-w-[calc(100%-3.5rem)] text-base leading-relaxed"
+                  className="landing-how-description text-base leading-relaxed xl:text-lg"
                   style={{ color: "#FAF3E0", fontWeight: 400 }}
                 >
                   {s.d}
@@ -423,6 +414,9 @@ export default function LandingPage({
               </div>
             ))}
           </div>
+        </div>
+        <div className="landing-how-photo" aria-hidden="true">
+          <img src={howItWorksImg} alt="" loading="lazy" decoding="async" />
         </div>
       </section>
 
@@ -435,7 +429,7 @@ export default function LandingPage({
         <div className="max-w-7xl mx-auto">
           <div
             className="mb-2 text-lg font-semibold"
-            style={{ color: "var(--brand-gold)" }}
+            style={{ color: "var(--landing-gold-text)" }}
           >
             Nuestra Historia
           </div>
@@ -454,7 +448,7 @@ export default function LandingPage({
               >
                 Más que un restaurante,
                 <br />
-                <span style={{ color: "var(--brand-gold)" }}>somos el parche</span>
+                <span style={{ color: "var(--landing-gold-text)" }}>somos el parche</span>
               </h2>
               <p
                 className="text-lg leading-relaxed mb-4"
@@ -498,15 +492,15 @@ export default function LandingPage({
                   href="https://www.google.com/maps/search/?api=1&query=Cra.%2058A%20%2342C-28%2C%20Bello%2C%20Antioquia"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="absolute inset-0 z-10 flex items-center justify-center bg-black/25 transition-opacity focus-visible:opacity-100 pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100"
+                  className="absolute inset-0 z-10 flex items-center justify-center transition-opacity focus-visible:opacity-100 pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100"
                 >
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FFFAEF] px-4 py-2 text-center text-sm font-bold text-[#352817] shadow-lg">
                     <svg aria-hidden="true" viewBox="0 0 24 24" className="size-[18px] shrink-0 drop-shadow-[0_1px_2px_rgba(193,135,10,0.45)]">
                       <defs>
                         <linearGradient id="story-map-pin-gold" x1="0%" y1="0%" x2="100%" y2="100%">
                           <stop stopColor="#A36506" />
-                          <stop offset="48%" stopColor="#FFE36D" />
-                          <stop offset="67%" stopColor="#F3BB23" />
+                          <stop offset="48%" stopColor="var(--landing-gold-highlight)" />
+                          <stop offset="67%" stopColor="var(--landing-gold)" />
                           <stop offset="100%" stopColor="#A96A08" />
                         </linearGradient>
                       </defs>
@@ -547,7 +541,7 @@ export default function LandingPage({
               >
                 <div
                   className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl"
-                  style={{ background: "rgb(212 175 55 / 12%)", color: "var(--brand-gold)" }}
+                  style={{ background: "color-mix(in srgb, var(--landing-gold) 12%, transparent)", color: "var(--brand-gold)" }}
                 >
                   {aboutIcon(24, v.icon)}
                 </div>
@@ -566,8 +560,6 @@ export default function LandingPage({
               </div>
             ))}
           </div>
-          {/* Reseñas: before the team */}
-          <ReviewsCarousel dark={dark} />
           {/* Equipo */}
           <h3
             className="landing-display-title font-black text-xl mb-5"
@@ -604,7 +596,7 @@ export default function LandingPage({
               >
                 <div
                   className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full"
-                  style={{ background: "rgb(212 175 55 / 12%)", color: "var(--brand-gold)" }}
+                  style={{ background: "color-mix(in srgb, var(--landing-gold) 12%, transparent)", color: "var(--brand-gold)" }}
                 >
                   {aboutIcon(26, m.icon)}
                 </div>
@@ -623,8 +615,7 @@ export default function LandingPage({
       {/* CTA */}
       <section
         id="pedidos"
-        className="landing-cta py-16 sm:py-24 px-5 sm:px-8"
-        style={dark ? { background: `linear-gradient(180deg, ${BG}, transparent 32%), radial-gradient(ellipse 115% 78% at 50% 35%, rgb(255 201 65 / 11%), transparent 82%), linear-gradient(180deg, #17130D 15%, #0E0C09 100%)` } : undefined}
+        className="landing-cta px-5 py-10 sm:px-8 sm:py-14"
       >
         <div className="max-w-xl mx-auto text-center">
           <h2
@@ -637,10 +628,10 @@ export default function LandingPage({
               letterSpacing: "-0.02em",
             }}
           >
-            ¿Listo para <span style={{ color: "var(--landing-gold)" }}>pedir?</span>
+            ¿Listo para <span style={{ color: "var(--landing-gold-text)" }}>pedir?</span>
           </h2>
           <p
-            className="mb-8 text-lg"
+            className="mb-6 text-base sm:text-lg"
             style={{ color: "rgba(250,243,224,0.85)", fontWeight: 400 }}
           >
             Agrega productos al carrito sin necesidad de registro. ¡Pruébalo
@@ -653,8 +644,9 @@ export default function LandingPage({
                   .getElementById("menu")
                   ?.scrollIntoView({ behavior: "smooth" })
               }
-              className="landing-order-button landing-order-button-story px-8 py-4 rounded-2xl font-bold text-base cursor-pointer"
+              className="landing-order-button landing-order-button-story inline-flex items-center gap-2.5 px-7 py-3 text-base font-bold cursor-pointer"
             >
+              <span aria-hidden="true" className="inline-flex">{Ico.cart}</span>
               Ver el menú
             </button>
             {cartCount > 0 && (

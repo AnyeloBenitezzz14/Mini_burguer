@@ -46,6 +46,7 @@ export default function ClientApp({
   const selected = orders.find((o) => o.id === selectedId)
   const [theme, setTheme] = useState<Theme>("light")
   const [addProduct, setAddProduct] = useState<Product | null>(null)
+  const [menuSearch, setMenuSearch] = useState("")
   const dark = theme === "dark"
   const BG = dark ? "#131210" : "#FAF5E8"
   const TEXT = dark ? "#F4EEDC" : "#1A1714"
@@ -99,6 +100,7 @@ export default function ClientApp({
     >
       {/* Header */}
       <SiteHeader
+        menuSearch={view === "menu" ? { value: menuSearch, onChange: setMenuSearch } : undefined}
         dark={dark}
         onToggleDark={() => setTheme((t) => (t === "light" ? "dark" : "light"))}
         cartCount={cartCount}
@@ -148,6 +150,7 @@ export default function ClientApp({
               </p>
             </div>
             <ProductCatalog
+              menuSearch={menuSearch}
               dark={dark}
               paginate={false}
               compact

@@ -48,7 +48,7 @@ export default function QtyStepper({ value, onChange, label, color, text, disabl
         disabled={!onLimit && (disabledPlus || value >= max)}
         aria-label={`Agregar ${label}`}
         className={btn}
-        style={{ background: on ? color : "transparent", border: `1.5px solid ${on ? color : `${text}40`}`, color: on ? "#fff" : text }}
+        style={{ background: on ? color : "transparent", border: `1.5px solid ${on ? color : `${text}40`}`, color: on ? "var(--landing-gold-ink, #fff)" : text }}
       >
         +
       </button>
