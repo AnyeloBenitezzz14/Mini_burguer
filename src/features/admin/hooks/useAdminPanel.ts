@@ -3536,7 +3536,7 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
   const setOrderPayment = async (orderIndex: number, status: string, paidAtShop = false) => {
     const order = rows.pedidos?.[orderIndex]
     if (!order || (!paidAtShop && nextPaymentStatus(String(order[8] || "Pendiente"), String(order[5] ?? "")) !== status)) return
-    if (status === "Pagado" && collectedAtDoor(order) && !paidAtShop && !isCourier) {
+    if (status === "Pagado" && collectedAtDoor(order) && !paidAtShop && !canCollectAtDoor) {
       notifyError(doorDeliveryMessage)
       return
     }
@@ -3595,6 +3595,8 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
   const unpaidDeliveryMessage = "El pedido no se ha cancelado del todo. Actualiza el estado del pago a «Pagado» antes de marcarlo como «Entregado»."
   // The user is a courier (DOMICILIARIO): the one who collects cash on delivery and hands the order over
   const isCourier = !!user?.roles?.includes("DOMICILIARIO")
+  // Cash on delivery: the courier collects it, and the admin may also mark it «Pagado» (the server checks the same)
+  const canCollectAtDoor = isCourier || !!user?.roles?.some(isAdminRole)
   const isHomeDelivery = (order?: Row) => {
     const shop = loadOrders().find((o) => o.id === String(order?.[0]))
     return shop ? shop.tipoEntrega === "domicilio" : String(order?.[3] ?? "") === "Domicilio"
@@ -4865,6 +4867,7 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
     toggleStatus,
     approveOrderForProduction,
     isCourier,
+    canCollectAtDoor,
     isHomeDelivery,
     collectedAtDoor,
     amountDue,
