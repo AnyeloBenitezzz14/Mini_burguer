@@ -7,6 +7,9 @@ import type { ModConfig, Row } from "@/shared/types"
 import { DOC_TYPES, USER_DOC_TYPES } from "@/shared/utils/validation"
 
 // How each stock movement origin (movimientos_stock.origen) reads in the insumo's history
+// Modules whose «Ver detalle» is long (lines, recipe, history): shown as a page inside the module, not a window
+export const PAGE_VIEWS = ["pedidos", "producto", "produccion", "insumos"]
+
 export const STOCK_ORIGIN: Record<string, string> = {
   SALDO_INICIAL: "Saldo inicial",
   COMPRA: "Compra",

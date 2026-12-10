@@ -1,4 +1,5 @@
 import { PERMISSION_MODULES } from "@/features/admin/config/modules"
+import { isAdminRole } from "@/features/admin/utils/rows"
 import { Ico } from "@/shared/components/icons"
 import { C } from "@/shared/styles/theme"
 import type { AdminPanelState } from "@/features/admin/types"
@@ -24,7 +25,7 @@ export default function RolesPermMatrix(adminState: AdminPanelState, {
     setRolesPerms,
     t,
   } = adminState
-  const isAdmin = roleName.toLowerCase() === "administrador"
+  const isAdmin = isAdminRole(roleName)
   const perms = isAdmin
     ? Object.fromEntries(
         PERMISSION_MODULES.map(({ name }) => [
@@ -120,7 +121,7 @@ export default function RolesPermMatrix(adminState: AdminPanelState, {
       </div>
       {isAdmin && (
         <p className="rounded-lg px-3 py-2 text-[11px] font-medium" style={{ background: `${C.mustard}12`, color: C.mustard }}>
-          El rol Administrador siempre tiene todos los permisos.
+          El rol de administrador siempre tiene todos los permisos y no se puede editar.
         </p>
       )}
       <div className="grid gap-3 md:grid-cols-2">

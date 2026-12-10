@@ -21,6 +21,7 @@ import granPerraImg from "@/imports/gran-perra.png"
 import perraPequenaImg from "@/imports/perra-pequena.png"
 import superPerraImg from "@/imports/perra.jpg"
 import { ADDITIONS, BEVERAGES, BEVERAGE_ORDER, BEVERAGE_SIZES, EXTRA_CATS, GOURMET_AREPA, MEGA_TRADITIONAL_NAME, MENU_CAT_ID, MENU_EXTRAS, MENU_PRODUCT_DESCRIPTIONS, MIXED_STUFFED_AREPA, PERRA_DETAILS, PERSONAL_GOURMET_NAME, PRODUCTS, SALCHIPAPA_DETAILS, SAUCES, SODA_INFO, SODA_RE, allMenuProducts, beverageImage, currentCategory, burgerDetails, burgerMenuKey, hotDogDetails, isHitDrink, isMegaGourmetWithToppings, isRedSauce, sizeMl } from "@/features/menu/data/products"
+import { kitchenNote } from "@/features/checkout/utils/cart"
 import { api, imageUrl } from "@/shared/services/api"
 import type { CartItem, CatalogItem } from "@/shared/types"
 import { fmt, normalizeName } from "@/shared/utils/format"
@@ -78,11 +79,25 @@ const currentCartExtra = (name: string) => {
 export const cartExtraUnavailable = (name: string) => {
   if (!menuLoaded) return false
   const extra = currentCartExtra(name)
-  return !extra || ("stock" in extra && extra.stock === 0) || ("soldOut" in extra && !!extra.soldOut)
+  return !extra || ("stock" in extra && extra.stock === 0) || ("soldOut" in extra && !!extra.soldOut) ||
+    ("inactive" in extra && !!extra.inactive) || (extra === FRIES_COMBO && !FRIES_COMBO.available)
 }
 
 export const orderAdditionName = (name: string) =>
   catalogNamesByAddition.get(additionKey(name)) ?? name
+
+// The cart as the backend reads an order's items (creating it, or checking its stock before paying)
+export const cartOrderItems = (cart: CartItem[]) =>
+  cart
+    .filter((item) => item.qty > 0)
+    .map((item) => ({
+      producto: orderProductName(item),
+      cantidad: item.qty,
+      salsas: item.sauces || [],
+      // The kitchen reads what to leave out and the comment in the same note
+      ...((n) => (n ? { nota: n } : {}))(kitchenNote(item.without, item.note)),
+      adiciones: (item.additions || []).map((a) => ({ nombre: orderAdditionName(a.name), cantidad: a.qty })),
+    }))
 
 const menuBurgers = PRODUCTS.filter((product) => product.cat === "hamburguesas")
 const isBurgerCategory = (item: CatalogItem) => normalizeName(item.categoria) === "hamburguesas"
@@ -126,12 +141,17 @@ export async function loadMenu() {
   // The route also brings the additions' stock (they are bought in Compras like the sodas)
   const catalogAdditions = inCat("Adiciones")
   catalogNamesByAddition.clear()
-  ADDITIONS.splice(0, ADDITIONS.length, ...menuAdditions.map((addition) => {
+  const combo = catalogAdditions.find((item) => normalizeName(item.nombre) === normalizeName(FRIES_COMBO.name))
+  Object.assign(FRIES_COMBO, combo
+    ? { price: combo.precio, desc: combo.descripcion || FRIES_COMBO.desc, stock: stockOf.get(normalizeName(combo.nombre)), available: true, inactive: false }
+    : { available: !items.length, inactive: !!items.length })
+  // The catalog only brings what's active: an addition missing from it (deactivated in the panel) shows greyed out
+  ADDITIONS.splice(0, ADDITIONS.length, ...menuAdditions.flatMap((addition) => {
     const key = additionKey(addition.name)
     const record = catalogAdditions.find((item) => additionKey(item.nombre) === key)
-    if (!record) return addition
+    if (!record) return [items.length ? { ...addition, inactive: true } : addition]
     catalogNamesByAddition.set(key, record.nombre)
-    return { ...addition, stock: stockOf.get(normalizeName(record.nombre)) }
+    return [{ ...addition, stock: stockOf.get(normalizeName(record.nombre)) }]
   }))
   SODA_INFO.clear()
   if (sodaProducts.length) {
@@ -184,8 +204,8 @@ export async function loadMenu() {
       catalogNamesByProductId.set(catalogProduct.id, catalogProduct.nombre)
       return [{ ...product, id: catalogProduct.id, ingredients: catalogProduct.ingredientes ?? [] }]
     }
-    if (items.some((item) => isBurgerCategory(item) && burgerMenuKey(item.nombre) === key)) return []
-    return [{ ...product, id: product.id > 0 ? -100 - product.id : product.id }]
+    // Not in the catalog (inactive, or an ingredient isn't enough): not shown
+    return []
   })
   PRODUCTS.splice(
     0,

@@ -15,6 +15,7 @@ export default function QtyStepper({ value, onChange, label, color, text, disabl
 }) {
   const [draft, setDraft] = useState<string | null>(null)
   const on = value > 0
+  const plusOff = !!disabledPlus || value >= max
   const btn = "flex h-6 w-6 flex-shrink-0 cursor-pointer items-center justify-center rounded-full text-sm leading-none transition-transform active:scale-90 disabled:cursor-default disabled:opacity-30"
   return (
     <div className="flex flex-shrink-0 items-center gap-0.5">
@@ -42,10 +43,11 @@ export default function QtyStepper({ value, onChange, label, color, text, disabl
         className="w-7 bg-transparent text-center text-sm font-bold tabular-nums outline-none"
         style={{ color: on ? color : text }}
       />
+      {/* At the stock limit (or not available) the + turns grey and does nothing */}
       <button
         type="button"
-        onClick={() => value >= max && onLimit ? onLimit() : onChange(Math.min(max, value + 1))}
-        disabled={!onLimit && (disabledPlus || value >= max)}
+        onClick={() => onChange(Math.min(max, value + 1))}
+        disabled={plusOff}
         aria-label={`Agregar ${label}`}
         className={btn}
         style={{ background: on ? color : "transparent", border: `1.5px solid ${on ? color : `${text}40`}`, color: on ? "var(--landing-gold-ink, #fff)" : text }}

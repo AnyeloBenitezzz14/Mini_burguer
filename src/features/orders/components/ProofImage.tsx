@@ -1,19 +1,14 @@
 import { useEffect, useState } from "react"
-import { isRemoteProof, loadProofImage } from "@/features/orders/services/orders.service"
+import { loadProofImage } from "@/features/orders/services/orders.service"
 import ZoomableImage from "@/shared/components/ZoomableImage"
 
 // A payment proof. Its image may already be here, or — in the order lists, which don't carry the images — it is
 // fetched when it shows up: «Cargando comprobante…» meanwhile and, if it fails, a message with «Reintentar»
 export default function ProofImage({ src, alt, className, zoomClassName }: { src: string; alt: string; className?: string; zoomClassName?: string }) {
-  const remote = isRemoteProof(src)
-  const [image, setImage] = useState(remote ? "" : src)
+  const [image, setImage] = useState("")
   const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
   useEffect(() => {
-    if (!remote) {
-      setImage(src)
-      return
-    }
     let alive = true
     setImage("")
     setFailed(false)
@@ -23,7 +18,7 @@ export default function ProofImage({ src, alt, className, zoomClassName }: { src
     return () => {
       alive = false
     }
-  }, [src, remote, attempt])
+  }, [src, attempt])
   if (image) return <ZoomableImage src={image} alt={alt} className={className} zoomClassName={zoomClassName} />
   return (
     <div

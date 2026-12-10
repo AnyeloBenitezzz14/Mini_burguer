@@ -52,7 +52,7 @@ export default function SuggestInput({ value, initial, onChange, onPick, clearOn
   const mark = (s: string) => {
     const i = q ? normalizeName(s).indexOf(q) : -1
     if (i < 0) return s
-    return <>{s.slice(0, i)}<b style={{ color: t.text }}>{s.slice(i, i + q.length)}</b>{s.slice(i + q.length)}</>
+    return <>{s.slice(0, i)}<span style={{ color: t.text }}>{s.slice(i, i + q.length)}</span>{s.slice(i + q.length)}</>
   }
 
   return (
@@ -82,8 +82,8 @@ export default function SuggestInput({ value, initial, onChange, onPick, clearOn
         <ul
           id={listId}
           role="listbox"
-          className="absolute left-0 right-0 top-full z-[80] mt-1.5 max-h-64 overflow-y-auto rounded-xl p-1 text-sm shadow-lg"
-          style={{ background: t.card, border: `1px solid ${t.border}`, scrollbarWidth: "thin" }}
+          className="absolute left-0 right-0 top-full z-[80] mt-2 max-h-72 overflow-y-auto rounded-2xl p-1.5 text-sm shadow-xl"
+          style={{ background: t.card, border: `1px solid ${t.border}`, scrollbarWidth: "thin", boxShadow: "0 14px 36px rgba(34, 31, 25, 0.12)" }}
         >
           {shown.length ? shown.map((o, i) => (
             <li
@@ -92,11 +92,11 @@ export default function SuggestInput({ value, initial, onChange, onPick, clearOn
               aria-selected={i === active}
               onMouseDown={(e) => { e.preventDefault(); pick(o.value) }}
               onMouseEnter={() => setActive(i)}
-              className="flex cursor-pointer items-baseline justify-between gap-3 rounded-lg px-3 py-2"
-              style={{ background: i === active ? t.input : "transparent", color: t.muted }}
+              className="flex cursor-pointer flex-col gap-0.5 rounded-xl px-3 py-2.5"
+              style={{ background: i === active ? t.cardAlt : "transparent", color: t.muted }}
             >
-              <span className="min-w-0 truncate" style={{ color: t.text }}>{mark(o.value)}</span>
-              {o.hint && <span className="flex-shrink-0 text-xs tabular-nums">{o.hint}</span>}
+              <span className="min-w-0 text-[13px] font-medium" style={{ color: t.text }}>{mark(o.value)}</span>
+              {o.hint && <span className="text-[11px] leading-4 tabular-nums" style={{ color: t.muted }}>{o.hint}</span>}
             </li>
           )) : <li className="px-3 py-2 text-xs" style={{ color: t.muted }}>{empty}</li>}
         </ul>

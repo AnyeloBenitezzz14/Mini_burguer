@@ -127,7 +127,9 @@ function AppRoutes() {
       }, live.signal)
     // Clients hear at once when the admin changes one of their orders
     else listenEvents("/pedidos/mios/eventos", refresh, live.signal)
-    const interval = window.setInterval(refresh, 15000)
+    // Changes arrive at once over the events above; this is only a safety net if the stream drops (it was every 15 s:
+    // each tab re-read every order from the database 4 times a minute)
+    const interval = window.setInterval(refresh, 60000)
     window.addEventListener("focus", refresh)
     document.addEventListener("visibilitychange", onVisibilityChange)
     return () => {
@@ -379,16 +381,7 @@ function AppRoutes() {
             comprobante: info.voucher,
             ...(info.voucher ? { comprobante_dudoso: !!info.voucherDoubtful } : {}),
             ...(info.mixedTransfer ? { pago_mixto: { transferencia: info.mixedTransfer } } : {}),
-            items: cart
-              .filter((item) => item.qty > 0)
-              .map((item) => ({
-                producto: orderProductName(item),
-                cantidad: item.qty,
-                salsas: item.sauces || [],
-                // The kitchen reads what to leave out and the comment in the same note
-                ...((n) => (n ? { nota: n } : {}))(kitchenNote(item.without, item.note)),
-                adiciones: (item.additions || []).map((a) => ({ nombre: orderAdditionName(a.name), cantidad: a.qty })),
-              })),
+            items: cartOrderItems(cart),
           })
           updateOrders((os) => [orderFromDb(created), ...os])
           setCart([])

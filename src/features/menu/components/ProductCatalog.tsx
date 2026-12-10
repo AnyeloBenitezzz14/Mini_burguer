@@ -112,7 +112,8 @@ export default function ProductCatalog({
   }
   orderProducts("arepa-rellena", ["arepa sencilla", "arepa gourmet", "arepa especial", "arepa desmechada"])
   orderProducts("perras", ["perra pequena", "super perra", "gran perra"])
-  const showCategoryPreview = activeCat === "todos" && !search
+  if (priceOrder) sortedProducts.sort((a, b) => (priceOrder === "asc" ? a.price - b.price : b.price - a.price))
+  const showCategoryPreview = activeCat === "todos" && !search && !priceOrder
   const representatives = new Map<Product["cat"], Product>()
   if (showCategoryPreview) {
     for (const product of sortedProducts) {
@@ -134,6 +135,18 @@ export default function ProductCatalog({
     ? orderedProducts.slice(pg * pageSize, (pg + 1) * pageSize)
     : orderedProducts
   const visiblePages = visiblePaginationPages(pg, totalPages)
+  // Search typed in the header's magnifier
+  useEffect(() => {
+    const onSearch = (e: Event) => {
+      setSearch(String((e as CustomEvent).detail ?? ""))
+      setActiveCat("todos")
+      setPriceOrder("")
+      setPg(0)
+      topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
+    }
+    window.addEventListener("menu-search", onSearch)
+    return () => window.removeEventListener("menu-search", onSearch)
+  }, [])
   const switchCat = (id: string) => {
     setActiveCat(id)
     setPg(0)

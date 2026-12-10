@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from "react"
 import { MOD_CFG, PRODUCTION_STATUSES, QUICK_FILTERS, TABLE_FILTERS } from "@/features/admin/config/modules"
-import { isNaturalSupplier, isOrderEditLocked, isProductionEditLocked, isReturnedLoss, isShopOrderRow, isSupplyProductRow, parsePurchaseLines, isSuperAdminRow, supplierDocument, syncIdIndex } from "@/features/admin/utils/rows"
+import { isAdminRole, isNaturalSupplier, isProductionEditLocked, isReturnedLoss, isShopOrderRow, isSupplyProductRow, parsePurchaseLines, isSuperAdminRow, supplierDocument, syncIdIndex } from "@/features/admin/utils/rows"
 import { isSodaName, sodaImage } from "@/features/menu/data/products"
 import SauceIcon from "@/features/menu/components/SauceIcon"
 import FriesIcon from "@/features/menu/components/FriesIcon"
@@ -25,6 +25,7 @@ export default function GenericTable(adminState: AdminPanelState): ReactNode {
     ProductionStatusSelect,
     anulled,
     canDo,
+    cancelOrder,
     pendingReturnOrders,
     approveReturnExchange,
     saleReturnBlock,
@@ -503,14 +504,16 @@ export default function GenericTable(adminState: AdminPanelState): ReactNode {
             {Ico.eye}
           </button>
         ) : disabledAction("Ver detalle", Ico.eye)}
-        {/* A sale comes from its order or is annulled; it isn't edited (no edit icon at all) */}
-        {section === "ventas" || section === "devoluciones" ? null : !isAnulled &&
+        {/* A sale comes from its order or is annulled; it isn't edited (no edit icon at all). An order isn't edited
+            from the panel either: it moves through its status and is seen in its detail */}
+        {section === "ventas" || section === "devoluciones" || section === "pedidos" ? null : !isAnulled &&
         canDo(section, "EDITAR") &&
-        !(section === "pedidos" && isOrderEditLocked(orderRow, rows.produccion)) &&
         !(section === "perdidas" && isReturnedLoss(rows.perdidas?.[rowIndex])) &&
         // An annulled purchase is history: not editable (its stock was already taken back)
         !(section === "compras" && !isStatusActive(rows.compras?.[rowIndex]?.[5])) &&
-        !(section === "produccion" && isProductionEditLocked(rows.produccion?.[rowIndex])) ? (
+        !(section === "produccion" && isProductionEditLocked(rows.produccion?.[rowIndex])) &&
+        // The administrator role always has every permission: nothing to edit
+        !(section === "roles" && isAdminRole(rows.roles?.[rowIndex]?.[0])) ? (
           <button
             type="button"
             title="Editar"
@@ -521,10 +524,28 @@ export default function GenericTable(adminState: AdminPanelState): ReactNode {
           >
             {Ico.edit}
           </button>
-        ) : section === "pedidos" || (section === "produccion" && isProductionEditLocked(rows.produccion?.[rowIndex])) ? null : (
-          // An order (or its production order) that can't be edited anymore shows no edit button at all
+        ) : section === "produccion" && isProductionEditLocked(rows.produccion?.[rowIndex]) ? null : (
+          // A production order that can't be edited anymore shows no edit button at all
           disabledAction("Editar", Ico.edit)
         )}
+        {/* Orders are annulled (state «Cancelado»), never deleted */}
+        {section === "pedidos" && (() => {
+          const status = String(orderRow?.[7] ?? "")
+          if (!canDo(section, "EDITAR") || ["Entregado", "Cancelado"].includes(status)) return disabledAction("Anular", Ico.ban)
+          return (
+            <button
+              type="button"
+              title="Anular (queda «Cancelado»)"
+              aria-label={`Anular pedido ${String(orderRow?.[0] ?? "")}`}
+              aria-haspopup="dialog"
+              onClick={() => cancelOrder(rowIndex)}
+              className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg hover:opacity-80"
+              style={{ color: C.red, background: `${C.red}15` }}
+            >
+              {Ico.ban}
+            </button>
+          )
+        })()}
         {section === "perdidas" && (() => {
           const lossRow = rows.perdidas?.[rowIndex]
           const canReturn =
@@ -605,7 +626,7 @@ export default function GenericTable(adminState: AdminPanelState): ReactNode {
               ? deleteButton
               : disabledAction("Eliminar", Ico.trash)
           )
-        ) : section === "perdidas" ? null : noDelete ? (
+        ) : section === "perdidas" || section === "pedidos" ? null : noDelete ? (
           canDo(section, "ELIMINAR") ? (
             isAnulled ? (
               <button

@@ -15,7 +15,7 @@ import { DELIVERY_ESTIMATE_ENDPOINT } from "@/features/checkout/services/deliver
 import { CHECKOUT_DRAFT_KEY, burgerOverSauceLimit, addCartItem, cartTotal, itemTotal } from "@/features/checkout/utils/cart"
 import AddToCartModal from "@/features/menu/components/AddToCartModal"
 import ProductCatalog from "@/features/menu/components/ProductCatalog"
-import { orderProductName } from "@/features/menu/services/menu.service"
+import { cartOrderItems, loadMenu, orderProductName } from "@/features/menu/services/menu.service"
 import VoucherInput from "@/features/orders/components/VoucherInput"
 import { APPROVAL_MIN, depositOf, needsDeposit } from "@/features/orders/utils/orders"
 import AddressLines from "@/shared/components/AddressLines"
@@ -156,8 +156,9 @@ export default function CheckoutPage({
   })
   const [deliveryMethod, setDeliveryMethod] = useState<DeliveryInfo["tipoEntrega"]>(draft.deliveryMethod ?? "domicilio")
   const isDelivery = deliveryMethod === "domicilio"
-  const overSauceLimit = isDelivery ? burgerOverSauceLimit(cart) : undefined
-  const sauceLimitMessage = overSauceLimit ? `En domicilio, «${overSauceLimit.name}» admite hasta 4 salsas. Edita su selección en el carrito.` : ""
+  // Every burger takes up to 4 sauces (a cart saved before the rule may have more)
+  const overSauceLimit = burgerOverSauceLimit(cart)
+  const sauceLimitMessage = overSauceLimit ? `«${overSauceLimit.name}» admite hasta 4 salsas. Edita su selección en el carrito.` : ""
   const deliveryMethodLabel =
     deliveryMethod === "recoger"
         ? "Recoger pedido"
@@ -569,6 +570,23 @@ export default function CheckoutPage({
       setPlacing(false)
     }
   }
+  // Before the payment accounts show (the receipt is uploaded in this step), the server checks there's still stock
+  // for the whole cart: what other orders took meanwhile counts. If not, the customer learns now, not after paying.
+  const signedIn = !!user
+  useEffect(() => {
+    if (!signedIn || checkoutStep < 2 || !cart.some((item) => item.qty > 0)) return
+    let current = true
+    // «recoger»: only the stock is checked here; the sauce limit of deliveries has its own message
+    api("/pedidos/revisar", "POST", { tipo_entrega: "recoger", items: cartOrderItems(cart) }).catch((err: Error & { status?: number }) => {
+      if (!current || err.status !== 400) return
+      setCheckoutStep(1)
+      void loadMenu().catch(() => {}) // what's left now, so the product window limits to it
+      void appAlert(err.message, "Sin stock suficiente")
+    })
+    return () => {
+      current = false
+    }
+  }, [checkoutStep, signedIn])
   const continueToReview = () => {
     setDeliveryTried(true)
     if (neighborhoodOutOfRange) {
@@ -597,7 +615,8 @@ export default function CheckoutPage({
   const depositAmount = depositOf(orderTotal)
   // Mixed (only with a transfer method): what goes by transfer now; the rest is cash on delivery
   const isMixed = mixed && needsVoucher
-  const mixedTransferAmount = Number(mixedTransfer) || 0
+  // From $150.000 the transfer is the 50% deposit (nothing to type); below it the client chooses
+  const mixedTransferAmount = deposit ? depositAmount : Number(mixedTransfer) || 0
   const mixedCash = Math.max(0, orderTotal - mixedTransferAmount)
   const toPay = isMixed && mixedTransferAmount > 0 ? mixedTransferAmount : deposit ? depositAmount : orderTotal
   const voucherComplete = !!voucher
@@ -1781,6 +1800,14 @@ export default function CheckoutPage({
                       </label>
                       {isMixed && (
                         <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                          {deposit ? (
+                            <div className="flex flex-col gap-1 text-xs font-semibold" style={{ color: MUTED }}>
+                              Por {delivForm.pago} (ahora)
+                              <span className="rounded-xl px-3 py-2.5 text-sm font-bold" style={{ background: "rgba(30,30,30,0.04)", color: deliveryCostConfigured ? C.dark : MUTED }}>
+                                {deliveryCostConfigured ? fmt(depositAmount) : "—"}
+                              </span>
+                            </div>
+                          ) : (
                           <label className="flex flex-col gap-1 text-xs font-semibold" style={{ color: MUTED }}>
                             Por {delivForm.pago} (ahora)
                             <span className="flex items-center gap-2 rounded-xl bg-white px-3 py-2.5" style={{ border: `1.5px solid ${LINE}` }}>
@@ -1799,13 +1826,14 @@ export default function CheckoutPage({
                               />
                             </span>
                           </label>
+                          )}
                           <div className="flex flex-col gap-1 text-xs font-semibold" style={{ color: MUTED }}>
                             En efectivo (al recibir)
                             <span className="rounded-xl px-3 py-2.5 text-sm font-bold" style={{ background: "rgba(30,30,30,0.04)", color: mixedTransferAmount > 0 && mixedTransferAmount < orderTotal ? C.dark : MUTED }}>
                               {mixedTransferAmount > 0 && mixedTransferAmount < orderTotal ? fmt(mixedCash) : "—"}
                             </span>
                           </div>
-                          {deposit && <span className="text-[11px] sm:col-span-2" style={{ color: MUTED }}>Por ser de {fmt(APPROVAL_MIN)} o más, transfiere al menos la mitad ({fmt(depositAmount)}).</span>}
+                          {deposit && <span className="text-[11px] sm:col-span-2" style={{ color: MUTED }}>Por ser de {fmt(APPROVAL_MIN)} o más, transfieres la mitad ({fmt(depositAmount)}) y el resto lo pagas en efectivo al recibir.</span>}
                         </div>
                       )}
                     </div>

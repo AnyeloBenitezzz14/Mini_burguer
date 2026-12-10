@@ -1381,8 +1381,6 @@ select {
 .admin-bell-ring { transform-origin: 50% 10%; animation: admin-bell-ring 6s ease-in-out 1s infinite; }
 
 /* Order / sale detail slides in from the right */
-@keyframes admin-side-in { from { transform: translateX(32px); opacity: 0; } to { transform: none; opacity: 1; } }
-.admin-side-panel { animation: admin-side-in 280ms cubic-bezier(0.32,0.72,0,1) both; }
 
 /* Sidebar on hover: the icons never move; the labels and submenus fade and slide with the width.
    Opening, they arrive just after the menu starts to widen; closing, they leave first so nothing gets cut */
@@ -1555,7 +1553,6 @@ select {
 
 @media (prefers-reduced-motion: reduce) {
   .admin-label, .admin-subnav { transition: none; }
-  .admin-side-panel { animation: none; }
 }
 
 /* Printable sale receipt: only the sale detail is printed (window.print from the sale's "Ver detalle") */
