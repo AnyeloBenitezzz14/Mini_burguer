@@ -2,7 +2,7 @@ import { Fragment } from "react"
 import { MOD_CFG, NATURAL_SUPPLIER_KEYS, PAGE_VIEWS, NATURAL_SUPPLIER_VIEW_KEYS, nextPaymentStatus, PURCHASE_ENTITIES, RETURNED_LOSS, STOCK_ORIGIN } from "@/features/admin/config/modules"
 import { DB_SYNC } from "@/features/admin/services/sync.service"
 import { derivePedidoPayment, isActiveStatus, isAdminRole, isSupplyProductRow, isCounterClientRow, isNaturalSupplier, isReturnedLoss, isStaffRole, parseMainSupplies, parseMixedPurchasePack, parsePurchaseLines, saleTypeOf, supplierDocument } from "@/features/admin/utils/rows"
-import { ADDITION_PRODUCT, SAUCES, SODA_PRODUCT, SODA_RE, currentCategory, isHitDrink, isSodaName, isStockedExtra, sodaImage } from "@/features/menu/data/products"
+import { ADDITION_PRODUCT, PRODUCTS, SAUCES, SODA_PRODUCT, SODA_RE, allMenuProducts, currentCategory, isHitDrink, isSodaName, isStockedExtra, sodaImage } from "@/features/menu/data/products"
 import { loadOrders, proofSrc } from "@/features/orders/services/orders.service"
 import { APPROVAL_MIN, ORDER_STEPS, isSplitModality, isTransferPaymentMethod, panelPaymentLabel } from "@/features/orders/utils/orders"
 import FieldError from "@/shared/components/FieldError"
@@ -279,6 +279,28 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
   const isSupplier = modal.section === "proveedores"
   const isUser = modal.section === "usuarios"
   const row = modal.idx !== null ? rows[modal.section]?.[modal.idx] : null
+  const fallbackProductPhoto =
+    isView && row
+      ? (() => {
+          const normalizedRowName = normalizeName(String(row[0] ?? ""))
+          const shortName = normalizedRowName
+            .replace(/^hamburguesa\s+/, "")
+            .replace(/^perro\s+/, "")
+            .replace(/^perra\s+/, "")
+          const catalogMatch =
+            allMenuProducts().find((product) => normalizeName(product.name) === normalizedRowName) ??
+            allMenuProducts().find((product) => normalizeName(product.name) === shortName) ??
+            allMenuProducts().find((product) => normalizeName(`Hamburguesa ${product.name}`) === normalizedRowName)
+          if (catalogMatch?.img) return catalogMatch.img
+          const match =
+            PRODUCTS.find((product) => normalizeName(product.name) === shortName) ??
+            PRODUCTS.find((product) => {
+              const catalogName = normalizeName(product.name)
+              return catalogName.length > 3 && (normalizedRowName.includes(catalogName) || catalogName.includes(shortName))
+            })
+          return match?.img ?? ""
+        })()
+      : ""
   const isPrincipalAdminUser =
     isUser && String(row?.[8] ?? "") === "Principal"
   // The Administrador role keeps every permission: its name can't change, so its matrix can't be unlocked by renaming it
@@ -1341,7 +1363,7 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
           </div>
         </div>
         <div
-          className={`${isSales && isView ? "print-receipt " : ""}min-w-0 ${inline ? "" : "overflow-x-hidden"} ${inline ? "" : isRoles || isUser || isSaleView ? "min-h-0 flex-1 overflow-y-auto" : "overflow-y-auto"} px-4 ${isUser ? "py-2.5 sm:px-5" : "py-4 sm:px-5"} ${
+          className={`${isSales && isView ? "print-receipt " : ""}min-w-0 ${inline ? "" : "overflow-x-hidden"} ${inline ? "" : isRoles || isUser || isSaleView || isProduct ? "min-h-0 flex-1 overflow-y-auto" : "overflow-y-auto"} px-4 ${isUser ? "py-2.5 sm:px-5" : "py-4 sm:px-5"} ${
             isUser
               ? "grid content-start grid-cols-2 gap-x-3 gap-y-2.5 sm:gap-x-4"
               : isRoles && !isView
@@ -1490,16 +1512,17 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
               <div className="flex flex-col gap-3">
                 {isView && row && (
                   <div className="flex flex-col gap-4">
-                    {imgPreview ? (
+                    {(fallbackProductPhoto || imgPreview) && (
                       <img
-                        src={imgPreview}
+                        src={fallbackProductPhoto || imgPreview}
                         alt={String(row[0] ?? "")}
-                        className="h-48 w-full rounded-2xl object-cover"
+                        className="max-h-[300px] w-full rounded-2xl object-contain"
                       />
-                    ) : null}
+                    )}
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="rounded-full px-2.5 py-0.5 text-[11px]" style={{ background: `${C.mustard}14`, color: C.mustard }}>
+                        <span className="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold" style={{ background: `${C.mustard}14`, color: C.mustard }}>
+                          <span className="flex h-4 w-4 items-center justify-center">{Ico.burger}</span>
                           {String(row[1] || "Sin categoría")}
                         </span>
                         {statusValue && (
@@ -1812,6 +1835,14 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
                       )
                     ) : (
                       <>
+                        <div className="mb-0.5 flex items-center gap-2">
+                          <span className="flex h-7 w-7 items-center justify-center rounded-lg" style={{ background: `${C.mustard}14`, color: C.mustard }}>
+                            {Ico.preparation}
+                          </span>
+                          <span className="text-[11px] font-bold uppercase tracking-wider" style={{ color: C.mustard }}>
+                            Preparación profesional
+                          </span>
+                        </div>
                         <div className="overflow-hidden rounded-xl" style={{ border: `1px solid ${t.border}` }}>
                           <div
                             className="grid grid-cols-[minmax(0,1fr)_auto_5.5rem] gap-x-3 px-3 py-2 text-[11px]"

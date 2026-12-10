@@ -285,6 +285,31 @@ export const Ico = {
       <line x1="15" y1="14" x2="15" y2="21" />
     </svg>
   ),
+  preparation: (
+    <svg
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M4.2 15.2c2.1 3.4 5.1 5.1 8.7 5.1 3.8 0 6.4-1.8 7.7-5.1" />
+      <path d="M2.8 14.6c1.2-1.1 2.7-1.7 4.4-1.7h10.1c1.4 0 2.7.5 3.7 1.4" />
+      <path d="M7.4 12.9c.1-2.1 1.5-3.7 3.5-4.2 1.5-.4 3.1.1 4.1 1.2" />
+      <path d="M13.1 9.3c.7-1.1 1.8-1.7 3.1-1.7" />
+      <path d="M15.3 7.7c1.3-1 3.2-1.4 5.7-.9" />
+      <path d="M16.3 7.2c1.1-.8 2.5-1.2 4.1-1.2" />
+      <path d="M12.2 5.1c-.8 1.1-1 2.2-.7 3.3" />
+      <path d="M10.1 4.2c.7 1.2.9 2.4.6 3.6" />
+      <circle cx="5.2" cy="5.2" r="1.3" />
+      <circle cx="2.8" cy="8.3" r=".8" />
+      <circle cx="8.1" cy="3" r=".8" />
+      <circle cx="11.3" cy="2.1" r=".7" />
+    </svg>
+  ),
   cash: (
     <svg
       width="16"
