@@ -38,6 +38,7 @@ export function validateRegister(f: {
   phone: string
   pass: string
   pass2: string
+  acceptData: boolean
 }): FieldErrors {
   const e: FieldErrors = {}
   const name = f.name.trim()
@@ -61,5 +62,6 @@ export function validateRegister(f: {
   if (em) e.email = em
   else if (loadLS(`profile:${f.email.trim().toLowerCase()}`, null))
     e.email = "Ya existe una cuenta con este correo. Inicia sesión."
+  if (!f.acceptData) e.acceptData = "Para crear la cuenta debes aceptar la política de tratamiento de datos."
   return { ...e, ...passwordErrors(f.pass, f.pass2) }
 }

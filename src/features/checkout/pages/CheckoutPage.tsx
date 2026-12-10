@@ -7,6 +7,7 @@ import { apiLogin, requestRegistrationCode, toUser, verifyRegistrationCode } fro
 import PasswordChecklist from "@/features/auth/components/PasswordChecklist"
 import useLiveErrors from "@/features/auth/utils/useLiveErrors"
 import { validateLogin, validateRegister } from "@/features/auth/utils/validation"
+import DataPolicyCheck from "@/features/auth/components/DataPolicyCheck"
 import CartAddedNotice, { useCartNotice } from "@/features/checkout/components/CartAddedNotice"
 import { cartExtraUnavailable } from "@/features/menu/services/menu.service"
 import CartSummary from "@/features/checkout/components/CartSummary"
@@ -128,6 +129,7 @@ export default function CheckoutPage({
     phone: "",
     pass: "",
     pass2: "",
+    acceptData: false,
   })
   const [registrationPending, setRegistrationPending] = useState(false)
   const [registrationCode, setRegistrationCode] = useState("")
@@ -1258,6 +1260,7 @@ export default function CheckoutPage({
                       onBlur={touchReg("pass2")}
                       error={regErrors.pass2}
                     />
+                    <DataPolicyCheck checked={regForm.acceptData} onChange={(v) => setRegForm((f) => ({ ...f, acceptData: v }))} error={regErrors.acceptData} />
                     <FieldError msg={serverErr} />
                     <button
                       type="submit"

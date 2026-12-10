@@ -137,6 +137,11 @@ export default function SiteFooter({ onLicenses }: { onLicenses: () => void }) {
                     Licencias de software <FooterChevron />
                   </a>
                 </li>
+                <li>
+                  <a href="/tratamiento-de-datos.html" target="_blank" rel="noopener noreferrer" className="landing-footer-legal">
+                    Tratamiento de datos <FooterChevron />
+                  </a>
+                </li>
               </ul>
             </nav>
           </div>

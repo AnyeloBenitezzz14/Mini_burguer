@@ -32,8 +32,9 @@ export const requestRegistrationCode = (u: User, password: string) =>
     telefono: u.phone || undefined,
   })
 
+// Both sign-up forms ask for the data policy (Ley 1581) before sending the code, so the account is created accepting it
 export const verifyRegistrationCode = async (email: string, code: string) =>
-  api<AuthData>("/auth/registro/verificar", "POST", { correo: email, codigo: code })
+  api<AuthData>("/auth/registro/verificar", "POST", { correo: email, codigo: code, acepta_datos: true })
 
 export function getAdminAccountStatus(email: string): string | undefined {
   const statuses = loadLS<Record<string, string>>("adminUserStatuses", {})
