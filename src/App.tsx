@@ -6,7 +6,7 @@ const ForgotPage = lazy(() => import("@/features/auth/pages/ForgotPage"))
 const LoginPage = lazy(() => import("@/features/auth/pages/LoginPage"))
 const RegisterPage = lazy(() => import("@/features/auth/pages/RegisterPage"))
 const ResetPage = lazy(() => import("@/features/auth/pages/ResetPage"))
-import { saveRegisteredClient, toUser } from "@/features/auth/services/auth.service"
+import { toUser } from "@/features/auth/services/auth.service"
 const CheckoutPage = lazy(() => import("@/features/checkout/pages/CheckoutPage"))
 const ClientApp = lazy(() => import("@/features/client/pages/ClientApp"))
 const LandingPage = lazy(() => import("@/features/landing/pages/LandingPage"))
@@ -151,7 +151,6 @@ function AppRoutes() {
   // Profile (phone, cédula, addresses) is saved per email, so it survives logout
   const saveUserLocally = (u: User) => {
     saveLS(`profile:${u.email.toLowerCase()}`, u)
-    saveRegisteredClient(u)
     setUser(u)
   }
   // Leaves out empty optional fields and tells the admin panel to re-read Usuarios / Clientes
@@ -333,7 +332,6 @@ function AppRoutes() {
       <RegisterPage
         onVerify={(u) => {
           saveLS(`profile:${u.email}`, u)
-          saveRegisteredClient(u)
           setPage("login")
         }}
         onLoginLink={() => setPage("login")}

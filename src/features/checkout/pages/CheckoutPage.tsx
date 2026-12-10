@@ -3,7 +3,7 @@ import { BELLO_NEIGHBORHOODS, normalizeNeighborhood } from "@/data/barrios"
 import PaymentAccounts from "@/features/checkout/components/PaymentAccounts"
 import logoImg from "@/imports/logo.png"
 import PinCodeField from "@/features/auth/components/PinCodeField"
-import { apiLogin, requestRegistrationCode, saveRegisteredClient, toUser, verifyRegistrationCode } from "@/features/auth/services/auth.service"
+import { apiLogin, requestRegistrationCode, toUser, verifyRegistrationCode } from "@/features/auth/services/auth.service"
 import PasswordChecklist from "@/features/auth/components/PasswordChecklist"
 import useLiveErrors from "@/features/auth/utils/useLiveErrors"
 import { validateLogin, validateRegister } from "@/features/auth/utils/validation"
@@ -730,7 +730,6 @@ export default function CheckoutPage({
     setBusy(true)
     try {
       onLogin(toUser(await verifyRegistrationCode(u.email, registrationCode)))
-      saveRegisteredClient(u)
       setCheckoutStep(2)
     } catch (err) {
       setServerErr((err as Error).message)

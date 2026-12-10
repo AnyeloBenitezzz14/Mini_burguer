@@ -5,6 +5,9 @@ import AppDialogHost from './shared/components/AppDialog'
 import './index.css'
 import { claimTab } from './shared/utils/storage'
 
+// Clients used to be listed in the browser (with ID number, phone and addresses): they live only in the server now
+localStorage.removeItem('registeredClients')
+
 // A duplicated tab drops the copied session before the app reads it
 claimTab()
   .catch(() => {})
