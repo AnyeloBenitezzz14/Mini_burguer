@@ -22,7 +22,7 @@ import AccountMenu from "@/shared/components/AccountMenu"
 import { api, listenEvents } from "@/shared/services/api"
 import { C } from "@/shared/styles/theme"
 import type { ReturnSelection, AuthData, CartItem, DbRecord, Order, Page, User } from "@/shared/types"
-import { clearSession, getToken, loadLS, loadSession, saveLS, saveSession } from "@/shared/utils/storage"
+import { clearSession, getToken, loadLS, loadSession, saveLS, saveSession, SESSION_CHANNEL } from "@/shared/utils/storage"
 
 // ── App Root ───────────────────────────────────────────────────────────────────
 // Pages a reload can reopen without an account («reset» needs the email typed before, so it isn't one)
@@ -219,6 +219,25 @@ function AppRoutes() {
     setUser(null)
     setPage("landing")
   }
+  // The «Cerrar sesión» button: also signs out the other open tabs of this account
+  const signOut = () => {
+    if (user && "BroadcastChannel" in window) {
+      const channel = new BroadcastChannel(SESSION_CHANNEL)
+      channel.postMessage(user.email.toLowerCase())
+      channel.close()
+    }
+    logout()
+  }
+  useEffect(() => {
+    if (!user || !("BroadcastChannel" in window)) return
+    const channel = new BroadcastChannel(SESSION_CHANNEL)
+    channel.onmessage = (e) => {
+      if (e.data !== user.email.toLowerCase()) return
+      logout()
+      appAlert("Cerraste sesión en otra pestaña.", "Sesión cerrada")
+    }
+    return () => channel.close()
+  }, [user?.email])
   // 30 minutes without mouse, keyboard, touch or scroll: the session closes and the login opens
   useEffect(() => {
     if (!user) return
@@ -288,7 +307,7 @@ function AppRoutes() {
           setUser(updated)
           saveLS(`profile:${updated.email.toLowerCase()}`, updated)
         }}
-        onLogout={logout}
+        onLogout={signOut}
       />
     )
   if (page === "login")
@@ -397,7 +416,7 @@ function AppRoutes() {
     return (
       <ClientApp
         user={user}
-        onLogout={logout}
+        onLogout={signOut}
         onAdmin={() => setPage("admin")}
         onCheckout={goCheckout}
         onProfile={() => setPage("profile" as Page)}
@@ -416,7 +435,7 @@ function AppRoutes() {
       <ProfilePage
         user={user}
         onBack={() => setPage("app")}
-        onLogout={logout}
+        onLogout={signOut}
         onUpdateUser={updateUser}
         onOrders={() => {
           setClientView("orders")
@@ -434,7 +453,7 @@ function AppRoutes() {
     return (
       <AdminPanel
         onSwitchToClient={() => setPage(user ? "app" : "landing")}
-        onLogout={logout}
+        onLogout={signOut}
         user={user}
       />
     )
@@ -449,7 +468,7 @@ function AppRoutes() {
           setPage("app")
         }}
         onAdmin={() => setPage("admin")}
-        onLogout={logout}
+        onLogout={signOut}
       />
     ) : undefined
   // A client with an open session goes straight back to their menu
