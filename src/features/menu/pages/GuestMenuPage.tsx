@@ -21,6 +21,7 @@ export default function GuestMenuPage({
   onCheckout: () => void
 }) {
   const [addProduct, setAddProduct] = useState<Product | null>(null)
+  const [menuSearch, setMenuSearch] = useState("")
   const [cartNotice, showCartNotice] = useCartNotice()
   const cartCount = cart.reduce((sum, item) => sum + item.qty, 0)
   const addToCart = (
@@ -58,6 +59,7 @@ export default function GuestMenuPage({
       }}
     >
       <SiteHeader
+        menuSearch={{ value: menuSearch, onChange: setMenuSearch }}
         dark={false}
         cartCount={cartCount}
         onCart={onCheckout}
@@ -80,6 +82,7 @@ export default function GuestMenuPage({
           </p>
         </div>
         <ProductCatalog
+          menuSearch={menuSearch}
           dark={false}
           paginate={false}
           compact

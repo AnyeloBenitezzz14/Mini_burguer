@@ -8,7 +8,8 @@ import hitTropicalPhoto from "@/imports/bebidas/hit-frutas-tropicales.jpg"
 import hitMangoPhoto from "@/imports/bebidas/hit-mango.jpg"
 import hitMoraPhoto from "@/imports/bebidas/hit-mora.jpg"
 import hitOrangePineapplePhoto from "@/imports/bebidas/hit-naranja-pina.jpg"
-import sauceBowls from "@/imports/iconos-salsas.png"
+import SauceIcon from "@/features/menu/components/SauceIcon"
+import FriesIcon from "@/features/menu/components/FriesIcon"
 import sauceSectionIcon from "@/imports/icono-salsas.png"
 import additionSectionIcon from "@/imports/icono-adiciones.png"
 import QtyStepper from "@/shared/components/QtyStepper"
@@ -38,18 +39,6 @@ const PRODUCT_TYPE_LABELS = new Map([
   ["bebidas", "Bebida"],
   ["adiciones", "Adición"],
   ["salsas", "Salsa"],
-])
-const SAUCE_ICONS = new Map([
-  ["salsa de la casa", { position: "52% 7%", filter: "saturate(0.55) brightness(0.96)", herbs: true, tint: "rgba(219, 216, 179, 0.42)" }],
-  ["tartara", { position: "52% 7%", filter: "saturate(0.75) brightness(1.02)", herbs: true, parsley: true }],
-  ["chowy", { position: "9% 93%", filter: "hue-rotate(-14deg) saturate(0.75) brightness(1.24)", herbs: true }],
-  ["ajo", { position: "52% 7%", filter: "saturate(0.72) brightness(1.04)", parsley: true }],
-  ["rosada", { position: "52% 7%", filter: "sepia(0.45) saturate(1.45)", tint: "rgba(255, 147, 58, 0.72)" }],
-  ["pina", { position: "52% 93%" }],
-  ["tomate", { position: "94% 7%" }],
-  ["mostaza", { position: "9% 7%" }],
-  ["mayonesa", { position: "52% 7%" }],
-  ["bbq", { position: "94% 93%" }],
 ])
 const eggIcon = "M19 14.5a7 7 0 0 1-14 0C5 10 9 3 12 3s7 7 7 11.5Z M8 15c0 1.4.7 2.5 2 3"
 const ADDITION_ICONS = new Map([
@@ -109,6 +98,8 @@ export default function AddToCartModal({
   // Editing a cart line: starts with its choices and the button says «Guardar cambios»
   initial?: { qty: number; sauces?: string[]; additions?: { name: string; qty: number }[]; note?: string }
 }) {
+  const accent = `var(--landing-gold, ${C.mustard})`
+  const accentInk = "var(--landing-gold-ink, #fff)"
   const [product, setProduct] = useState(selectedProduct)
   const [selectedTopping, setSelectedTopping] = useState(() =>
     TOPPING_CHOICES.find((topping) => initial?.note === `Adición: ${topping}`) ?? TOPPING_CHOICES[0],
@@ -410,7 +401,7 @@ export default function AddToCartModal({
   const Section = useMemo(() => ({ id, title, hint, summary, count, icon, children }: { id: string; title: string; hint: string; summary?: string; count?: string; wide?: boolean; icon?: React.ReactNode; children: React.ReactNode }) => {
     const open = openSecs.has(id)
     return (
-      <section className="transition-colors" style={{ borderTop: `1px solid ${BORDER}`, background: open ? (dark ? "rgba(210,154,66,0.05)" : `${C.mustard}06`) : "transparent" }}>
+      <section className="transition-colors" style={{ borderTop: `1px solid ${BORDER}`, background: open ? (dark ? "rgba(210,154,66,0.05)" : `color-mix(in srgb, ${accent} 2%, transparent)`) : "transparent" }}>
         <button
           type="button"
           onClick={() => toggleSec(id)}
@@ -422,7 +413,12 @@ export default function AddToCartModal({
             <span
               aria-hidden="true"
               className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl transition-colors"
-              style={{ background: open || summary ? C.mustard : `${C.mustard}14`, color: open || summary ? "#fff" : C.mustard }}
+              style={{
+                background: open || summary ? accent : `color-mix(in srgb, ${accent} 8%, transparent)`,
+                color: id === "sec-size"
+                  ? open ? "#2D1C06" : dark ? "#F0D18A" : C.mustard
+                  : open || summary ? accentInk : accent,
+              }}
             >
               {icon}
             </span>
@@ -433,19 +429,19 @@ export default function AddToCartModal({
                 {title}
               </span>
               {count && (
-                <span className="rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums" style={{ background: `${C.mustard}18`, color: C.mustard }}>
+                <span className="rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums" style={{ background: `color-mix(in srgb, ${accent} 9%, transparent)`, color: accent }}>
                   {count}
                 </span>
               )}
             </span>
-            <span className="mt-0.5 block truncate text-xs" style={{ color: !open && summary ? C.mustard : MUTED, fontWeight: !open && summary ? 600 : 400 }}>
+            <span className="mt-0.5 block truncate text-xs" style={{ color: !open && summary ? accent : MUTED, fontWeight: !open && summary ? 600 : 400 }}>
               {!open && summary ? summary : hint}
             </span>
           </span>
           <span
             aria-hidden="true"
             className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full transition-transform duration-300"
-            style={{ background: open ? C.mustard : `${C.mustard}14`, color: open ? "#fff" : C.mustard, transform: open ? "rotate(180deg)" : "none" }}
+            style={{ background: open ? accent : `color-mix(in srgb, ${accent} 8%, transparent)`, color: open ? accentInk : accent, transform: open ? "rotate(180deg)" : "none" }}
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6" /></svg>
           </span>
@@ -503,7 +499,7 @@ export default function AddToCartModal({
             disabled={qty >= MAX_QTY}
             aria-label="Una más"
             className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full font-bold disabled:cursor-not-allowed disabled:opacity-40"
-            style={{ background: "var(--brand-gold-gradient)", color: "#fff" }}
+            style={{ background: "var(--brand-gold-gradient)", color: accentInk }}
           >
             +
           </button>
@@ -513,7 +509,7 @@ export default function AddToCartModal({
           onClick={addWithFeedback}
           disabled={orderProduct.soldOut}
           className="flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-4 whitespace-nowrap rounded-full py-2.5 pl-5 pr-5 text-sm font-bold transition-[opacity,background-color] duration-200 hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-55 sm:text-base [&_svg]:h-4 [&_svg]:w-4"
-          style={{ background: added ? "#F3E2B6" : C.mustard, color: added ? "#3D2D16" : "#fff", boxShadow: `0 6px 16px ${C.mustard}40` }}
+          style={{ background: added ? "#F3E2B6" : accent, color: added ? "#3D2D16" : accentInk, boxShadow: `0 6px 16px color-mix(in srgb, ${accent} 25%, transparent)` }}
         >
           <span key={added ? "added" : "add"} className={`flex items-center gap-1.5 ${added ? "cart-added-pop" : ""}`}>
             {Ico.check}
@@ -528,7 +524,7 @@ export default function AddToCartModal({
           onClick={handleCheckout}
           disabled={orderProduct.soldOut}
           className="w-full cursor-pointer whitespace-nowrap rounded-full px-4 py-2 text-sm font-bold transition-colors hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-55"
-          style={{ border: `1.5px solid ${C.mustard}`, color: C.mustard, background: "transparent" }}
+          style={{ border: `1.5px solid ${accent}`, color: accent, background: "transparent" }}
         >
           Finalizar compra
         </button>
@@ -560,7 +556,7 @@ export default function AddToCartModal({
           </svg>
           Volver al menú
         </button>
-        <span className="min-w-0 text-sm font-bold leading-tight" style={{ color: dark ? C.amber : C.mustard }}>{headerName}</span>
+        <span className="min-w-0 text-sm font-bold leading-tight" style={{ color: dark ? `var(--landing-gold, ${C.amber})` : accent }}>{headerName}</span>
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto">
@@ -593,7 +589,7 @@ export default function AddToCartModal({
               <h1 className="text-2xl font-black leading-tight tracking-tight sm:text-[1.8rem]" style={{ color: TEXT, fontFamily: "League Spartan, sans-serif" }}>
                 {product.name}
               </h1>
-              <div aria-live="polite" className="font-price mt-1 text-2xl font-black tabular-nums" style={{ color: C.mustard }}>{fmt(unitPrice)}</div>
+              <div aria-live="polite" className="font-price mt-1 text-2xl font-black tabular-nums" style={{ color: accent }}>{fmt(unitPrice)}</div>
               {orderProduct.desc && (
                 <p className="mt-2 text-sm leading-relaxed" style={{ color: dark ? "rgba(244,238,220,0.7)" : "rgba(30,30,30,0.65)" }}>
                   {orderProduct.desc}
@@ -603,7 +599,7 @@ export default function AddToCartModal({
                 <div className="mt-4 flex flex-wrap items-center gap-1.5 border-t pt-4" style={{ borderColor: BORDER }}>
                   <span className="mb-0.5 w-full text-[11px] font-bold uppercase tracking-[0.14em]" style={{ color: MUTED }}>Incluye</span>
                   {product.ingredients.map((i) => (
-                    <span key={i} className="rounded-full px-2.5 py-0.5 text-xs" style={{ background: `${C.mustard}12`, color: dark ? "#E9DCC0" : "#5C4A1A" }}>
+                    <span key={i} className="rounded-full px-2.5 py-0.5 text-xs" style={{ background: `color-mix(in srgb, ${accent} 7%, transparent)`, color: dark ? "#E9DCC0" : "#5C4A1A" }}>
                       {i}
                     </span>
                   ))}
@@ -616,12 +612,12 @@ export default function AddToCartModal({
           {/* Right: every option at once, one section under the other */}
           <div className="w-full min-w-0 self-start overflow-hidden rounded-3xl" style={{ background: CARD, border: `1px solid ${BORDER}`, boxShadow: "0 22px 50px -38px rgba(25,21,18,0.55)" }}>
             <div className="px-5 pb-4 pt-5 sm:px-6">
-              <div className="text-[11px] font-bold uppercase tracking-[0.18em]" style={{ color: C.mustard }}>Hazlo a tu gusto</div>
+              <div className="text-[11px] font-bold uppercase tracking-[0.18em]" style={{ color: accent }}>Hazlo a tu gusto</div>
               <h2 className="mt-1 text-xl font-black leading-tight sm:text-2xl" style={{ color: TEXT, fontFamily: "League Spartan, sans-serif" }}>Personaliza tu pedido</h2>
             </div>
             {offersToppings && (
               <div className="flex border-t px-5 py-4 text-sm font-bold sm:px-6" style={{ borderColor: BORDER, color: TEXT }}>
-                <select aria-label="Elegir queso o tocineta" value={selectedTopping} onChange={(event) => setSelectedTopping(event.target.value)} className="max-w-full rounded-lg border px-3 py-2" style={{ background: CARD, borderColor: C.mustard }}>
+                <select aria-label="Elegir queso o tocineta" value={selectedTopping} onChange={(event) => setSelectedTopping(event.target.value)} className="max-w-full rounded-lg border px-3 py-2" style={{ background: CARD, borderColor: accent }}>
                   {TOPPING_CHOICES.map((topping) => (
                     <option key={topping} value={topping}>
                       {topping} · {toppingDetails?.(product.name, topping)?.priceStr}
@@ -641,27 +637,13 @@ export default function AddToCartModal({
                     setAdd(FRIES_COMBO.name, Number(event.target.checked))
                   }}
                   className="size-4"
-                  style={{ accentColor: C.mustard }}
+                  style={{ accentColor: accent }}
                 />
-                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className="flex items-center gap-1.5">
-                    {FRIES_COMBO.name}
-                    <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5 shrink-0 text-[#B48700]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M7 10 6.5 5M10.5 9V3m3 6V2m3 8 1-5M5 11c4 4 10 4 14 0l-2.5 10h-9Z" />
-                    </svg>
-                  </span>
-                  <span className="text-xs font-normal" style={{ color: MUTED }}>
-                    {FRIES_COMBO.desc} Una porción por cada {product.name}.
-                    {comboOff ? (
-                      <span className="font-semibold"> No disponible por ahora.</span>
-                    ) : comboSoldOut ? (
-                      <span className="font-semibold" style={{ color: C.red }}> Agotado por ahora.</span>
-                    ) : FRIES_COMBO.stock != null && FRIES_COMBO.stock - inCart(FRIES_COMBO.name) <= 10 && (
-                      <span className="font-semibold"> Quedan {FRIES_COMBO.stock - inCart(FRIES_COMBO.name)}.</span>
-                    )}
-                  </span>
+                <span className="flex flex-1 items-center gap-1.5">
+                  {FRIES_COMBO.name}
+                  <FriesIcon className="size-5 shrink-0 text-[#B48700]" />
                 </span>
-                <span className="shrink-0" style={{ color: C.mustard }}>+{fmt(FRIES_COMBO.price)} c/u</span>
+                <span style={{ color: accent }}>+{fmt(FRIES_COMBO.price)} por unidad</span>
               </label>
             )}
             {megaGourmet && megaGourmetWithToppings && hasToppingOption && (
@@ -671,10 +653,10 @@ export default function AddToCartModal({
                   checked={withCheeseAndBacon}
                   onChange={(event) => setWithCheeseAndBacon(event.target.checked)}
                   className="size-4"
-                  style={{ accentColor: C.mustard }}
+                  style={{ accentColor: accent }}
                 />
                 <span className="flex-1">Queso y tocineta</span>
-                <span style={{ color: C.mustard }}>+{fmt(megaGourmetWithToppings.price - megaGourmet.price)} por unidad</span>
+                <span style={{ color: accent }}>+{fmt(megaGourmetWithToppings.price - megaGourmet.price)} por unidad</span>
               </label>
             )}
             {sodaParts && (() => {
@@ -691,7 +673,7 @@ export default function AddToCartModal({
                 setQtyDraft(null)
               }
               return (
-                <Section id="sec-size" wide icon={<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10 2h4v4l2 3v11a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2V9l2-3V2Z" /><path d="M8 13h8" /></svg>} title="Tamaño" hint={`Elige el tamaño de tu ${flavor}. Solo ves los que tenemos disponibles.`}>
+                <Section id="sec-size" wide icon={<svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M10 2h4v4l2 3v11a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2V9l2-3V2Z" /><path d="M8 13h8" /></svg>} title="Tamaño" hint={`Elige el tamaño de tu ${flavor}. Solo ves los que tenemos disponibles.`}>
                   <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
                     {sizes.map((p) => {
                       const size = parts(p)[2]
@@ -703,13 +685,13 @@ export default function AddToCartModal({
                           onClick={() => pick(p)}
                           aria-pressed={on}
                           className="flex cursor-pointer items-center gap-3 rounded-2xl p-3 text-left transition-colors"
-                          style={{ background: on ? `${C.mustard}14` : SOFT, border: `1.5px solid ${on ? C.mustard : BORDER}` }}
+                          style={{ background: on ? `color-mix(in srgb, ${accent} 8%, transparent)` : SOFT, border: `1.5px solid ${on ? accent : BORDER}` }}
                         >
                           <span className="flex h-16 w-10 flex-shrink-0 items-center justify-center overflow-hidden">
                             <BeverageArt flavor={flavor} size={size} />
                           </span>
                           <span className="min-w-0">
-                            <span className="block text-base font-bold" style={{ color: on ? C.mustard : TEXT }}>{size}</span>
+                            <span className="block text-base font-bold" style={{ color: on ? accent : TEXT }}>{size}</span>
                             <span className="block text-xs font-semibold" style={{ color: MUTED }}>{p.priceStr}</span>
                           </span>
                         </button>
@@ -740,14 +722,13 @@ export default function AddToCartModal({
                   onClick={() => setSelSauces(selSauces.length === SAUCES.length ? [] : [...SAUCES])}
                   aria-pressed={selSauces.length === SAUCES.length}
                   className="mb-2 cursor-pointer rounded-full px-4 py-1.5 text-xs font-bold transition-colors"
-                  style={{ border: `1.5px solid ${C.mustard}`, background: selSauces.length === SAUCES.length ? C.mustard : "transparent", color: selSauces.length === SAUCES.length ? "#fff" : C.mustard }}
+                  style={{ border: `1.5px solid ${accent}`, background: selSauces.length === SAUCES.length ? accent : "transparent", color: selSauces.length === SAUCES.length ? accentInk : accent }}
                 >
                   {selSauces.length === SAUCES.length ? "Quitar todas" : "Elegir todas las salsas"}
                 </button>}
                 <div role="group" aria-label="Salsas" className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
                   {SAUCES.map((s) => {
                     const on = selSauces.includes(s)
-                    const icon = SAUCE_ICONS.get(normalizeName(s).replace(/^salsa (?!de la casa$)(?:de )?/, ""))
                     return (
                       <button
                         key={s}
@@ -757,44 +738,16 @@ export default function AddToCartModal({
                         aria-disabled={!on && sauceLimitReached}
                         className="flex min-w-0 cursor-pointer items-center gap-2 rounded-full py-2 pl-2.5 pr-3 text-left text-sm font-semibold transition-all duration-150 hover:-translate-y-px active:scale-95"
                         style={{
-                          // With 4 picked the rest look off (a tap explains why)
-                          opacity: !on && sauceLimitReached ? 0.45 : 1,
-                          border: `1.5px solid ${on ? C.mustard : BORDER}`,
-                          background: on ? C.mustard : SOFT,
-                          color: on ? "#fff" : TEXT,
-                          boxShadow: on ? `0 4px 10px -4px ${C.mustard}` : "none",
+                          border: `1.5px solid ${on ? accent : BORDER}`,
+                          background: on ? accent : SOFT,
+                          color: on ? accentInk : TEXT,
+                          boxShadow: on ? `0 4px 10px -4px ${accent}` : "none",
                         }}
                       >
                         <span aria-hidden="true" className="relative size-7 shrink-0">
-                          <span
-                            className="block size-full rounded-full bg-no-repeat"
-                            style={{
-                              backgroundImage: `url("${sauceBowls}")`,
-                              backgroundSize: "412.5% 394.6%",
-                              backgroundPosition: icon?.position ?? "9% 50%",
-                              filter: icon?.filter,
-                            }}
-                          />
-                          {(icon?.herbs || icon?.tint) && (
-                            <span
-                              className="absolute inset-[18%] rounded-full"
-                              style={{
-                                backgroundColor: icon.tint,
-                                backgroundImage: !icon.herbs ? undefined : icon.tint
-                                  ? "radial-gradient(circle at 22% 33%, #65745199 0.65px, transparent 1px), radial-gradient(circle at 62% 68%, #76836288 0.55px, transparent 0.9px), radial-gradient(circle at 35% 77%, #53654899 0.55px, transparent 0.85px)"
-                                  : "radial-gradient(circle at 22% 33%, #52722A 0.7px, transparent 1px), radial-gradient(circle at 62% 68%, #648737 0.6px, transparent 0.9px), radial-gradient(circle at 35% 77%, #395B22 0.55px, transparent 0.85px)",
-                                backgroundSize: "8px 9px, 7px 10px, 11px 7px",
-                              }}
-                            />
-                          )}
-                          {icon?.parsley && (
-                            <span
-                              className="absolute left-[30%] top-[30%] size-[40%] bg-[#315D24]"
-                              style={{ clipPath: "polygon(47% 96%, 49% 63%, 18% 71%, 5% 55%, 21% 51%, 9% 40%, 32% 40%, 44% 52%, 28% 22%, 34% 10%, 47% 24%, 48% 0%, 61% 13%, 61% 43%, 76% 23%, 91% 26%, 82% 38%, 98% 37%, 86% 57%, 57% 64%, 53% 96%)" }}
-                            />
-                          )}
+                          <SauceIcon name={s} />
                           {on && (
-                            <span className="absolute -bottom-0.5 -right-0.5 flex size-3.5 items-center justify-center rounded-full bg-white text-[10px] font-bold" style={{ color: C.mustard }}>✓</span>
+                            <span className="absolute -bottom-0.5 -right-0.5 flex size-3.5 items-center justify-center rounded-full bg-white text-[10px] font-bold" style={{ color: accent }}>✓</span>
                           )}
                         </span>
                         <span className="min-w-0 truncate first-letter:uppercase" title={s}>{s}</span>
@@ -818,7 +771,7 @@ export default function AddToCartModal({
                         key={a.name}
                         aria-disabled={off || undefined}
                         className="flex min-w-0 items-center justify-between gap-2 rounded-xl py-1.5 pl-3 pr-1.5 transition-colors"
-                        style={{ border: `1.5px solid ${q && !off ? C.mustard : BORDER}`, background: q && !off ? `${C.mustard}12` : SOFT, opacity: off ? 0.45 : soldOut ? 0.6 : 1, filter: off ? "grayscale(1)" : undefined }}
+                        style={{ border: `1.5px solid ${q ? accent : BORDER}`, background: q ? `color-mix(in srgb, ${accent} 7%, transparent)` : SOFT, opacity: soldOut ? 0.6 : 1 }}
                       >
                         <div className="flex min-w-0 flex-1 flex-col">
                           {/* Tap the name: its picture and description in a small window */}
@@ -837,7 +790,7 @@ export default function AddToCartModal({
                           <span className="text-xs leading-tight" style={{ color: MUTED }}>
                             {additionDescription(a.name)}
                           </span>
-                          <span className="text-xs font-bold leading-tight" style={{ color: C.mustard }}>
+                          <span className="text-xs font-bold leading-tight" style={{ color: accent }}>
                             +{fmt(a.price)}
                             {off ? (
                               <span className="font-semibold" style={{ color: MUTED }}> · no disponible</span>
@@ -848,7 +801,7 @@ export default function AddToCartModal({
                             )}
                           </span>
                         </div>
-                        <QtyStepper value={q} onChange={(n) => setAdd(a.name, off ? Math.min(n, q) : n)} max={off ? 0 : addMax(a)} disabledPlus={soldOut || off} onLimit={a.stock == null || off ? undefined : () => showStockLimit(a, "adición")} label={a.name} color={C.mustard} text={TEXT} />
+                        <QtyStepper value={q} onChange={(n) => setAdd(a.name, n)} max={addMax(a)} disabledPlus={soldOut} onLimit={a.stock == null ? undefined : () => showStockLimit(a, "adición")} label={a.name} color={accent} text={TEXT} />
                       </div>
                     )
                   })}
@@ -866,10 +819,10 @@ export default function AddToCartModal({
                         <div className="min-w-0 flex-1">
                           <div className="text-sm font-semibold" style={{ color: TEXT }}>{drink.name}</div>
                           {drink.desc && <div className="line-clamp-2 text-xs" style={{ color: MUTED }}>{drink.desc}</div>}
-                          <span className="text-xs font-bold" style={{ color: C.mustard }}>+{fmt(drink.price)}{drink.soldOut && " · Agotado"}</span>
+                          <span className="text-xs font-bold" style={{ color: accent }}>+{fmt(drink.price)}{drink.soldOut && " · Agotado"}</span>
                           {isHitDrink(drink.name) && !drink.soldOut && renderHitFlavor()}
                         </div>
-                        <QtyStepper value={Math.min(addQtys[drink.name] || 0, addMax(drink))} onChange={(n) => setAdd(drink.name, n)} max={addMax(drink)} disabledPlus={drink.soldOut} onLimit={drink.stock == null ? undefined : () => showStockLimit(drink, "bebida")} label={drink.name} color={C.mustard} text={TEXT} />
+                        <QtyStepper value={Math.min(addQtys[drink.name] || 0, addMax(drink))} onChange={(n) => setAdd(drink.name, n)} max={addMax(drink)} disabledPlus={drink.soldOut} label={drink.name} color={accent} text={TEXT} />
                       </div>
                     ))}
                   </div>
@@ -892,7 +845,7 @@ export default function AddToCartModal({
                             aria-checked={on}
                             onClick={() => setBeverageSize(size.id)}
                             className="flex cursor-pointer items-baseline gap-1.5 rounded-full px-3.5 py-1.5 transition-colors"
-                            style={{ background: on ? C.mustard : SOFT, border: `1.5px solid ${on ? C.mustard : BORDER}`, color: on ? "#fff" : TEXT }}
+                            style={{ background: on ? accent : SOFT, border: `1.5px solid ${on ? accent : BORDER}`, color: on ? accentInk : TEXT }}
                           >
                             <span className="text-sm font-bold">{size.label}</span>
                             <span className="text-xs font-semibold" style={{ opacity: on ? 0.9 : 0.6 }}>{fmt(size.price)}</span>
@@ -913,7 +866,7 @@ export default function AddToCartModal({
                           <div
                             key={flavor}
                             className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1 rounded-xl p-2 transition-colors"
-                            style={{ border: `1.5px solid ${quantity > 0 ? C.mustard : BORDER}`, background: quantity > 0 ? `${C.mustard}12` : SOFT, opacity: soldOut ? 0.55 : 1 }}
+                            style={{ border: `1.5px solid ${quantity > 0 ? accent : BORDER}`, background: quantity > 0 ? `color-mix(in srgb, ${accent} 7%, transparent)` : SOFT, opacity: soldOut ? 0.55 : 1 }}
                           >
                             <button
                               type="button"
@@ -926,7 +879,7 @@ export default function AddToCartModal({
                             </button>
                             <div className="flex min-w-0 flex-col">
                               <span className="text-sm font-semibold leading-tight [overflow-wrap:anywhere]" style={{ color: TEXT }}>{beverageLabel(flavor)}</span>
-                              <span className="text-xs font-bold leading-tight" style={{ color: soldOut ? C.red : C.mustard }}>
+                              <span className="text-xs font-bold leading-tight" style={{ color: soldOut ? C.red : accent }}>
                                 {soldOut ? "Agotada" : fmt(price)}
                                 {!soldOut && info?.stock != null && info.stock <= 10 && (
                                   <span className="font-semibold" style={{ color: MUTED }}> · quedan {info.stock}</span>
@@ -938,7 +891,7 @@ export default function AddToCartModal({
                               value={quantity}
                               onChange={(n) => setAdd(key, soldOut ? Math.min(n, quantity) : n)}
                               label={`gaseosa ${flavor} ${size.label}`}
-                              color={C.mustard}
+                              color={accent}
                               text={TEXT}
                               disabledPlus={soldOut}
                               // Each unit of the line carries these sodas: never more in total than the stock
@@ -955,8 +908,8 @@ export default function AddToCartModal({
               </Section>
             )}
             {/* What the line carries so far, before adding it */}
-            <div className="px-5 py-5 sm:px-6" style={{ borderTop: `1px solid ${BORDER}`, background: dark ? "rgba(255,255,255,0.02)" : `${C.mustard}0A` }}>
-              <div className="mb-2 text-[11px] font-bold uppercase tracking-[0.14em]" style={{ color: C.mustard }}>Tu pedido</div>
+            <div className="px-5 py-5 sm:px-6" style={{ borderTop: `1px solid ${BORDER}`, background: dark ? "rgba(255,255,255,0.02)" : `color-mix(in srgb, ${accent} 4%, transparent)` }}>
+              <div className="mb-2 text-[11px] font-bold uppercase tracking-[0.14em]" style={{ color: accent }}>Tu pedido</div>
               <div className="space-y-1.5 text-sm" style={{ color: TEXT }}>
                 <div className="flex items-baseline justify-between gap-3">
                   <span className="min-w-0 truncate font-semibold">{qty} × {orderProduct.name}</span>
@@ -986,9 +939,9 @@ export default function AddToCartModal({
                     <span className="tabular-nums">+{fmt(beverageTotal * qty)}</span>
                   </div>
                 )}
-                <div className="mt-2 flex items-baseline justify-between gap-3 border-t pt-2.5" style={{ borderColor: `${C.mustard}33` }}>
+                <div className="mt-2 flex items-baseline justify-between gap-3 border-t pt-2.5" style={{ borderColor: `color-mix(in srgb, ${accent} 20%, transparent)` }}>
                   <span className="font-bold">Total</span>
-                  <span className="font-price text-lg font-black tabular-nums" style={{ color: C.mustard }}>{fmt(total)}</span>
+                  <span className="font-price text-lg font-black tabular-nums" style={{ color: accent }}>{fmt(total)}</span>
                 </div>
               </div>
             </div>
@@ -1048,12 +1001,12 @@ export default function AddToCartModal({
                   <p className="mt-2 text-xs font-semibold text-white/80">Quedan {a.stock}</p>
                 ) : null}
                 <div className="mt-4 flex items-center justify-between gap-3">
-                  <QtyStepper value={q} onChange={(n) => setAdd(a.name, a.inactive ? Math.min(n, q) : n)} max={a.inactive ? 0 : addMax(a)} disabledPlus={soldOut || !!a.inactive} onLimit={a.stock == null || a.inactive ? undefined : () => showStockLimit(a, "adición")} label={a.name} color="#FDE047" text="#fff" />
+                  <QtyStepper value={q} onChange={(n) => setAdd(a.name, n)} max={addMax(a)} disabledPlus={soldOut} label={a.name} color="var(--landing-gold, #FDE047)" text="#fff" />
                   <button
                     type="button"
                     onClick={() => setInfoAddition(null)}
                     className="cursor-pointer rounded-full px-5 py-2 text-sm font-bold"
-                    style={{ background: C.mustard, color: "#fff" }}
+                    style={{ background: accent, color: accentInk }}
                   >
                     Listo
                   </button>

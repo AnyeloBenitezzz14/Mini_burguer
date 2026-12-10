@@ -49,11 +49,8 @@ export default function QtyStepper({ value, onChange, label, color, text, disabl
         onClick={() => onChange(Math.min(max, value + 1))}
         disabled={plusOff}
         aria-label={`Agregar ${label}`}
-        title={plusOff && max > 0 && max < 99 ? `No hay más disponibles (máximo ${max})` : undefined}
-        className="flex h-6 w-6 flex-shrink-0 cursor-pointer items-center justify-center rounded-full text-sm leading-none transition-transform active:scale-90 disabled:cursor-not-allowed disabled:active:scale-100"
-        style={plusOff
-          ? { background: "#D9D6D0", border: "1.5px solid #C9C5BE", color: "#8E8A83" }
-          : { background: on ? color : "transparent", border: `1.5px solid ${on ? color : `${text}40`}`, color: on ? "#fff" : text }}
+        className={btn}
+        style={{ background: on ? color : "transparent", border: `1.5px solid ${on ? color : `${text}40`}`, color: on ? "var(--landing-gold-ink, #fff)" : text }}
       >
         +
       </button>
