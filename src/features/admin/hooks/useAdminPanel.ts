@@ -57,6 +57,23 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
 }) {
   const [theme, setTheme] = useState<Theme>("light")
   const [section, setSection] = useState<AdminSection>("dashboard")
+  // Each module is a step in the browser's history: «atrás» returns to the previous module of the panel
+  // (the panel opens on the dashboard: a step without a module is the dashboard; a reload rewrites its step)
+  const sectionMounted = useRef(false)
+  useEffect(() => {
+    const state = window.history.state ?? {}
+    const first = !sectionMounted.current
+    sectionMounted.current = true
+    if (state.page !== "admin" || (state.section ?? "dashboard") === section) return
+    window.history[first ? "replaceState" : "pushState"]({ ...state, section }, "")
+  }, [section])
+  useEffect(() => {
+    const onPop = (e: PopStateEvent) => {
+      if (e.state?.page === "admin") setSection(e.state.section ?? "dashboard")
+    }
+    window.addEventListener("popstate", onPop)
+    return () => window.removeEventListener("popstate", onPop)
+  }, [])
   // Sales are registered in the name of whoever is logged in (default seller)
   const sellerName = user?.name || "Administrador"
   // Only the modules this user's role may see (the backend enforces it too)

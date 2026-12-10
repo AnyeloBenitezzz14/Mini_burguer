@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useState } from "react"
+import { Suspense, lazy, useEffect, useRef, useState } from "react"
 import { appAlert } from "@/shared/components/AppDialog"
 const AdminPanel = lazy(() => import("@/features/admin/pages/AdminPanel"))
 const ChooseOwnPasswordPage = lazy(() => import("@/features/auth/pages/ChooseOwnPasswordPage"))
@@ -29,6 +29,8 @@ import { clearSession, getToken, loadLS, loadSession, saveLS, saveSession, SESSI
 const GUEST_PAGES: Page[] = ["checkout", "guest-menu", "login", "register", "forgot", "licenses"]
 // The only page with its own address: /licencias opens it directly, also on a reload (vercel.json sends every path to the app)
 const LICENSES_PATH = "/licencias"
+const AUTH_PAGES: (Page | undefined)[] = ["login", "register", "forgot", "reset"]
+const ACCOUNT_PAGES: Page[] = ["app", "admin", "profile" as Page]
 function AppRoutes() {
   // A reload opens this tab's account at once (saved in the tab); the backend confirms it right after
   const [user, setUser] = useState<User | null>(() => (getToken() ? loadSession<User | null>("user", null) : null))
@@ -194,17 +196,24 @@ function AppRoutes() {
       // Only a rejected token (expired, deleted user) signs out; no connection or a server error keeps the session
       .catch((err: Error & { status?: number }) => { if (err.status === 401 || err.status === 403) logout() })
   }, [])
+  // Each page is a step in the browser's history, so «atrás» returns to the previous page instead of leaving the site.
+  // Entering the account replaces the sign-in step: «atrás» doesn't reopen the login
   useEffect(() => {
     sessionStorage.setItem("page", page)
-    // The address follows the page: /licencias while it's open, back to / (keeping a #section) when it closes
-    const onLicensesPath = window.location.pathname === LICENSES_PATH
-    if (page === "licenses" && !onLicensesPath) window.history.pushState(null, "", LICENSES_PATH)
-    if (page !== "licenses" && onLicensesPath) window.history.pushState(null, "", `/${window.location.hash}`)
+    const from = window.history.state?.page as Page | undefined
+    if (from === page) return // came here with «atrás» / «adelante»
+    const url = page === "licenses" ? LICENSES_PATH : `/${window.location.pathname === LICENSES_PATH ? "" : window.location.search}${window.location.hash}`
+    const replace = !from || (AUTH_PAGES.includes(from) && !AUTH_PAGES.includes(page))
+    window.history[replace ? "replaceState" : "pushState"]({ page }, "", url)
   }, [page])
-  // The browser's back / forward buttons move in and out of /licencias
+  // Account pages need the session: going back to one after signing out lands on the home page
+  const userRef = useRef(user)
+  userRef.current = user
   useEffect(() => {
-    const onPop = () =>
-      setPage((current) => (window.location.pathname === LICENSES_PATH ? "licenses" : current === "licenses" ? "landing" : current))
+    const onPop = (e: PopStateEvent) => {
+      const target = (e.state?.page as Page | undefined) ?? (window.location.pathname === LICENSES_PATH ? "licenses" : "landing")
+      setPage(ACCOUNT_PAGES.includes(target) && !userRef.current ? "landing" : target)
+    }
     window.addEventListener("popstate", onPop)
     return () => window.removeEventListener("popstate", onPop)
   }, [])
