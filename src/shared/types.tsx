@@ -25,7 +25,6 @@ export type User = {
   mustChangePassword?: boolean
 }
 
-export type RegisteredClient = Pick<User, "name" | "email" | "cedula" | "docType" | "phone" | "addresses">
 
 export type ReturnSelection = { id_pedido_detalle: number; cantidad: number }
 

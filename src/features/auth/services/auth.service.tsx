@@ -1,6 +1,6 @@
 import { api } from "@/shared/services/api"
-import type { AuthData, RegisteredClient, User } from "@/shared/types"
-import { loadLS, saveLS, setToken } from "@/shared/utils/storage"
+import type { AuthData, User } from "@/shared/types"
+import { loadLS, setToken } from "@/shared/utils/storage"
 
 export const toUser = ({ token, usuario: u, permisos, requiere_cambio_contrasena }: AuthData): User => {
   setToken(token)
@@ -38,23 +38,4 @@ export const verifyRegistrationCode = async (email: string, code: string) =>
 export function getAdminAccountStatus(email: string): string | undefined {
   const statuses = loadLS<Record<string, string>>("adminUserStatuses", {})
   return statuses[email.trim().toLowerCase()]
-}
-
-export const loadRegisteredClients = () =>
-  loadLS<RegisteredClient[]>("registeredClients", [])
-
-export const saveRegisteredClient = (user: User) => {
-  if (user.role !== "user" || !user.email.trim()) return
-  const registeredClient: RegisteredClient = {
-    name: user.name.trim(),
-    email: user.email.trim().toLowerCase(),
-    cedula: user.cedula?.trim(),
-    docType: user.docType?.trim(),
-    phone: user.phone?.trim(),
-    addresses: user.addresses,
-  }
-  const clients = loadRegisteredClients().filter(
-    (client) => client.email.toLowerCase() !== registeredClient.email,
-  )
-  saveLS("registeredClients", [registeredClient, ...clients])
 }

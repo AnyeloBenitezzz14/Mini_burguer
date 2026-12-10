@@ -6144,14 +6144,15 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
               <div className="grid gap-4 sm:col-span-2 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
                 <div className="min-w-0 rounded-2xl px-4 py-3" style={{ border: `1px solid ${t.border}` }}>
                   {title(`Productos de la orden (${items.length})`)}
-                  <div className={`gap-x-4 ${items.length > 8 ? "sm:columns-2" : ""}`}>
+                  {/* More than 4 products: two columns, so a big order isn't a long scroll */}
+                  <div className={`gap-x-6 ${items.length > 4 ? "sm:columns-2" : ""}`}>
                     {groups.map((group) => (
-                      <div key={group.title} className="mb-3 break-inside-avoid last:mb-0">
-                        <div className="mb-1 text-[11px]" style={{ color: t.muted }}>{group.title}</div>
+                      <div key={group.title} className="mb-3 last:mb-0">
+                        <div className="mb-1 break-after-avoid text-[11px]" style={{ color: t.muted }}>{group.title}</div>
                         {group.list.map((item, index) => (
                           <div
                             key={`${item.name}-${index}`}
-                            className="flex items-baseline justify-between gap-3 border-b py-1.5 last:border-b-0"
+                            className="flex break-inside-avoid items-baseline justify-between gap-3 border-b py-1.5 last:border-b-0"
                             style={{ borderColor: t.border }}
                           >
                             <span className="min-w-0">
@@ -6414,12 +6415,12 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
                     Comprobante de transferencia
                   </h4>
                   {/* The image (a phone capture: tall and narrow) beside its validator, so no width goes to waste */}
-                  <div className="grid gap-3 sm:grid-cols-[minmax(0,200px)_minmax(0,1fr)] sm:items-start">
+                  <div className="grid gap-3 sm:grid-cols-[minmax(0,150px)_minmax(0,1fr)] sm:items-start">
                   {/* Click it to see it big (another click closes it) */}
                   <ProofImage
                     src={proofOf(modal.idx!) || paymentProofDraft}
                     alt={`Comprobante de pago de ${String(row?.[0] ?? "pedido")}`}
-                    className="max-h-80 w-full rounded-xl object-contain object-top"
+                    className="max-h-56 w-full rounded-xl object-contain object-top"
                     zoomClassName={PROOF_ZOOM}
                   />
                   <div className="min-w-0 [&>*:first-child]:mt-0">
@@ -6599,52 +6600,7 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
                         <span className="text-lg font-semibold" style={{ color: C.mustard }}>{fmt(total)}</span>
                       </div>
                     </div>
-                    {(comment || productionOrders.length > 0) && (
-                      <div className="grid gap-3 sm:grid-cols-2">
-                        {comment && (
-                          <div className={`rounded-2xl px-4 py-3 ${productionOrders.length ? "" : "sm:col-span-2"}`} style={{ border: `1px solid ${t.border}` }}>
-                            {title("Especificaciones")}
-                            <p className="whitespace-pre-line text-sm [overflow-wrap:anywhere]" style={{ color: t.text }}>{comment}</p>
-                          </div>
-                        )}
-                        {productionOrders.length > 0 && (
-                          <div className={`rounded-2xl px-4 py-3 ${comment ? "" : "sm:col-span-2"}`} style={{ border: `1px solid ${t.border}` }}>
-                            {title("Orden de producción")}
-                            {productionOrders.map((order) => (
-                              <div key={String(order[0])} className="flex items-center justify-between gap-2 text-sm">
-                                <span style={{ color: t.text }}>{String(order[0])}</span>
-                                {badge(String(order[8] || "Recibido"), ["En camino", "Entregado"].includes(String(order[8])), String(order[8]) === "Producto no conforme")}
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    )}
-                    {history.length > 0 && (
-                      <div className="rounded-2xl px-4 py-3 " style={{ border: `1px solid ${t.border}` }}>
-                        {title("Historial")}
-                        <ol className="relative ml-1.5 border-l pl-4" style={{ borderColor: t.border }}>
-                          {[...history].reverse().map((entry, i) => (
-                            <li key={`${entry.fecha}-${i}`} className="relative pb-3 last:pb-0">
-                              <span
-                                aria-hidden="true"
-                                className="absolute -left-[21px] top-1 h-2.5 w-2.5 rounded-full"
-                                style={{ background: i === 0 ? C.mustard : t.border, boxShadow: `0 0 0 3px ${t.card}` }}
-                              />
-                              <div className="text-sm font-semibold" style={{ color: t.text }}>{entry.estado}</div>
-                              <div className="text-xs" style={{ color: t.muted }}>
-                                {new Date(entry.fecha).toLocaleString("es-CO", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}
-                                {entry.usuario ? ` · ${entry.usuario}` : ""}
-                              </div>
-                            </li>
-                          ))}
-                        </ol>
-                      </div>
-                    )}
                     </div>
-                  </>
-                )
-              })()}
               <div className="flex min-w-0 flex-col gap-3">
               {row && paymentSummary(row)}
               <div className="rounded-2xl px-4 py-3" style={{ border: `1px solid ${t.border}` }}>
@@ -6830,7 +6786,55 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
               )}
                 </div>
               </div>
+              {/* Production order, specifications and history beside the products: the left column stays short */}
+                    {(comment || productionOrders.length > 0) && (
+                      <div className="grid gap-3">
+                        {comment && (
+                          <div className={`rounded-2xl px-4 py-3 `} style={{ border: `1px solid ${t.border}` }}>
+                            {title("Especificaciones")}
+                            <p className="whitespace-pre-line text-sm [overflow-wrap:anywhere]" style={{ color: t.text }}>{comment}</p>
+                          </div>
+                        )}
+                        {productionOrders.length > 0 && (
+                          <div className={`rounded-2xl px-4 py-3 `} style={{ border: `1px solid ${t.border}` }}>
+                            {title("Orden de producción")}
+                            {productionOrders.map((order) => (
+                              <div key={String(order[0])} className="flex items-center justify-between gap-2 text-sm">
+                                <span style={{ color: t.text }}>{String(order[0])}</span>
+                                {badge(String(order[8] || "Recibido"), ["En camino", "Entregado"].includes(String(order[8])), String(order[8]) === "Producto no conforme")}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                    {history.length > 0 && (
+                      <div className="rounded-2xl px-4 py-3 " style={{ border: `1px solid ${t.border}` }}>
+                        {title("Historial")}
+                        <ol className="relative ml-1.5 border-l pl-4" style={{ borderColor: t.border }}>
+                          {[...history].reverse().map((entry, i) => (
+                            <li key={`${entry.fecha}-${i}`} className="relative pb-1.5 last:pb-0">
+                              <span
+                                aria-hidden="true"
+                                className="absolute -left-[21px] top-1 h-2.5 w-2.5 rounded-full"
+                                style={{ background: i === 0 ? C.mustard : t.border, boxShadow: `0 0 0 3px ${t.card}` }}
+                              />
+                              <div className="flex flex-wrap items-baseline gap-x-2 text-sm">
+                                <span className="font-semibold" style={{ color: t.text }}>{entry.estado}</span>
+                                <span className="text-xs" style={{ color: t.muted }}>
+                                {new Date(entry.fecha).toLocaleString("es-CO", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}
+                                {entry.usuario ? ` · ${entry.usuario}` : ""}
+                                </span>
+                              </div>
+                            </li>
+                          ))}
+                        </ol>
+                      </div>
+                    )}
               </div>
+                  </>
+                )
+              })()}
             </div>
           )}
           {isView && isSales && row && (() => {
@@ -7051,7 +7055,8 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
               {Ico.undo} Registrar devolución
             </button>
           )}
-          {isView && !isProduction && (isPurchaseModule || isProduct) && !isSupplyProductView && !isSales && !isReturns && modal.idx !== null && !anulled[modal.section]?.has(modal.idx) && statusValue !== "Anulado" && modal.section !== "roles" && canDo(modal.section, "EDITAR") && !(modal.section === "perdidas" && isReturnedLoss(row ?? undefined)) && (
+          {/* An order past «Confirmado» (en cocina, en camino, entregado, cancelado) is no longer edited from its detail */}
+          {isView && !isProduction && (isPurchaseModule || isProduct) && !isSupplyProductView && !isSales && !isReturns && modal.idx !== null && !anulled[modal.section]?.has(modal.idx) && statusValue !== "Anulado" && modal.section !== "roles" && canDo(modal.section, "EDITAR") && !(modal.section === "perdidas" && isReturnedLoss(row ?? undefined)) && !(modal.section === "pedidos" && !["", "Por confirmar", "Pendiente", "Recibido", "Confirmado"].includes(String(row?.[7] ?? ""))) && (
             <button
               onClick={() => openEdit(modal.section, modal.idx!)}
               className="flex-1 py-2.5 rounded-xl text-sm font-bold cursor-pointer hover:opacity-90"

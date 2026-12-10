@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useState } from "react"
+import { Suspense, lazy, useEffect, useRef, useState } from "react"
 import { appAlert } from "@/shared/components/AppDialog"
 const AdminPanel = lazy(() => import("@/features/admin/pages/AdminPanel"))
 const ChooseOwnPasswordPage = lazy(() => import("@/features/auth/pages/ChooseOwnPasswordPage"))
@@ -6,7 +6,7 @@ const ForgotPage = lazy(() => import("@/features/auth/pages/ForgotPage"))
 const LoginPage = lazy(() => import("@/features/auth/pages/LoginPage"))
 const RegisterPage = lazy(() => import("@/features/auth/pages/RegisterPage"))
 const ResetPage = lazy(() => import("@/features/auth/pages/ResetPage"))
-import { saveRegisteredClient, toUser } from "@/features/auth/services/auth.service"
+import { toUser } from "@/features/auth/services/auth.service"
 const CheckoutPage = lazy(() => import("@/features/checkout/pages/CheckoutPage"))
 const ClientApp = lazy(() => import("@/features/client/pages/ClientApp"))
 const LandingPage = lazy(() => import("@/features/landing/pages/LandingPage"))
@@ -22,13 +22,15 @@ import AccountMenu from "@/shared/components/AccountMenu"
 import { api, listenEvents } from "@/shared/services/api"
 import { C } from "@/shared/styles/theme"
 import type { ReturnSelection, AuthData, CartItem, DbRecord, Order, Page, User } from "@/shared/types"
-import { clearSession, getToken, loadLS, loadSession, saveLS, saveSession } from "@/shared/utils/storage"
+import { clearSession, getToken, loadLS, loadSession, saveLS, saveSession, SESSION_CHANNEL } from "@/shared/utils/storage"
 
 // ── App Root ───────────────────────────────────────────────────────────────────
 // Pages a reload can reopen without an account («reset» needs the email typed before, so it isn't one)
 const GUEST_PAGES: Page[] = ["checkout", "guest-menu", "login", "register", "forgot", "licenses"]
 // The only page with its own address: /licencias opens it directly, also on a reload (vercel.json sends every path to the app)
 const LICENSES_PATH = "/licencias"
+const AUTH_PAGES: (Page | undefined)[] = ["login", "register", "forgot", "reset"]
+const ACCOUNT_PAGES: Page[] = ["app", "admin", "profile" as Page]
 function AppRoutes() {
   // A reload opens this tab's account at once (saved in the tab); the backend confirms it right after
   const [user, setUser] = useState<User | null>(() => (getToken() ? loadSession<User | null>("user", null) : null))
@@ -149,7 +151,6 @@ function AppRoutes() {
   // Profile (phone, cédula, addresses) is saved per email, so it survives logout
   const saveUserLocally = (u: User) => {
     saveLS(`profile:${u.email.toLowerCase()}`, u)
-    saveRegisteredClient(u)
     setUser(u)
   }
   // Leaves out empty optional fields and tells the admin panel to re-read Usuarios / Clientes
@@ -194,17 +195,24 @@ function AppRoutes() {
       // Only a rejected token (expired, deleted user) signs out; no connection or a server error keeps the session
       .catch((err: Error & { status?: number }) => { if (err.status === 401 || err.status === 403) logout() })
   }, [])
+  // Each page is a step in the browser's history, so «atrás» returns to the previous page instead of leaving the site.
+  // Entering the account replaces the sign-in step: «atrás» doesn't reopen the login
   useEffect(() => {
     sessionStorage.setItem("page", page)
-    // The address follows the page: /licencias while it's open, back to / (keeping a #section) when it closes
-    const onLicensesPath = window.location.pathname === LICENSES_PATH
-    if (page === "licenses" && !onLicensesPath) window.history.pushState(null, "", LICENSES_PATH)
-    if (page !== "licenses" && onLicensesPath) window.history.pushState(null, "", `/${window.location.hash}`)
+    const from = window.history.state?.page as Page | undefined
+    if (from === page) return // came here with «atrás» / «adelante»
+    const url = page === "licenses" ? LICENSES_PATH : `/${window.location.pathname === LICENSES_PATH ? "" : window.location.search}${window.location.hash}`
+    const replace = !from || (AUTH_PAGES.includes(from) && !AUTH_PAGES.includes(page))
+    window.history[replace ? "replaceState" : "pushState"]({ page }, "", url)
   }, [page])
-  // The browser's back / forward buttons move in and out of /licencias
+  // Account pages need the session: going back to one after signing out lands on the home page
+  const userRef = useRef(user)
+  userRef.current = user
   useEffect(() => {
-    const onPop = () =>
-      setPage((current) => (window.location.pathname === LICENSES_PATH ? "licenses" : current === "licenses" ? "landing" : current))
+    const onPop = (e: PopStateEvent) => {
+      const target = (e.state?.page as Page | undefined) ?? (window.location.pathname === LICENSES_PATH ? "licenses" : "landing")
+      setPage(ACCOUNT_PAGES.includes(target) && !userRef.current ? "landing" : target)
+    }
     window.addEventListener("popstate", onPop)
     return () => window.removeEventListener("popstate", onPop)
   }, [])
@@ -219,6 +227,25 @@ function AppRoutes() {
     setUser(null)
     setPage("landing")
   }
+  // The «Cerrar sesión» button: also signs out the other open tabs of this account
+  const signOut = () => {
+    if (user && "BroadcastChannel" in window) {
+      const channel = new BroadcastChannel(SESSION_CHANNEL)
+      channel.postMessage(user.email.toLowerCase())
+      channel.close()
+    }
+    logout()
+  }
+  useEffect(() => {
+    if (!user || !("BroadcastChannel" in window)) return
+    const channel = new BroadcastChannel(SESSION_CHANNEL)
+    channel.onmessage = (e) => {
+      if (e.data !== user.email.toLowerCase()) return
+      logout()
+      appAlert("Cerraste sesión en otra pestaña.", "Sesión cerrada")
+    }
+    return () => channel.close()
+  }, [user?.email])
   // 30 minutes without mouse, keyboard, touch or scroll: the session closes and the login opens
   useEffect(() => {
     if (!user) return
@@ -288,7 +315,7 @@ function AppRoutes() {
           setUser(updated)
           saveLS(`profile:${updated.email.toLowerCase()}`, updated)
         }}
-        onLogout={logout}
+        onLogout={signOut}
       />
     )
   if (page === "login")
@@ -305,7 +332,6 @@ function AppRoutes() {
       <RegisterPage
         onVerify={(u) => {
           saveLS(`profile:${u.email}`, u)
-          saveRegisteredClient(u)
           setPage("login")
         }}
         onLoginLink={() => setPage("login")}
@@ -397,7 +423,7 @@ function AppRoutes() {
     return (
       <ClientApp
         user={user}
-        onLogout={logout}
+        onLogout={signOut}
         onAdmin={() => setPage("admin")}
         onCheckout={goCheckout}
         onProfile={() => setPage("profile" as Page)}
@@ -416,7 +442,7 @@ function AppRoutes() {
       <ProfilePage
         user={user}
         onBack={() => setPage("app")}
-        onLogout={logout}
+        onLogout={signOut}
         onUpdateUser={updateUser}
         onOrders={() => {
           setClientView("orders")
@@ -434,7 +460,7 @@ function AppRoutes() {
     return (
       <AdminPanel
         onSwitchToClient={() => setPage(user ? "app" : "landing")}
-        onLogout={logout}
+        onLogout={signOut}
         user={user}
       />
     )
@@ -449,7 +475,7 @@ function AppRoutes() {
           setPage("app")
         }}
         onAdmin={() => setPage("admin")}
-        onLogout={logout}
+        onLogout={signOut}
       />
     ) : undefined
   // A client with an open session goes straight back to their menu

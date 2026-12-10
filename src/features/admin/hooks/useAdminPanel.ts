@@ -4,7 +4,6 @@ import { MOD_CFG, PAGE_VIEWS, PAYMENT_NEXT, nextPaymentStatus, PRODUCTION_STATUS
 import { DB_SYNC, PANEL_SYNC, saveRowToDb } from "@/features/admin/services/sync.service"
 import { getDashPeriod } from "@/features/admin/utils/dashboard"
 import { buildProductionRows, clientOrderToPanelRow, isAdminRole, isOrderEditLocked, isPedidoProduction, isProductionEditLocked, isShopOrderRow, isSupplyProductRow, derivePedidoPayment, fixShiftedSale, isActiveStatus, isCounterClientRow, isNaturalSupplier, isReturnedLoss, isSuperAdminRow, nextAutoSaleCode, parseMainSupplies, parseMixedPurchasePack, parsePurchaseLines, permsFromDb, permsToDb, productionLabel, roleLabel, saleTypeOf, supplierRequiredKeys, supplyAsProduct, syncIdIndex, text, withId, withPanelId } from "@/features/admin/utils/rows"
-import { loadRegisteredClients } from "@/features/auth/services/auth.service"
 import { ADDITION_PRODUCT, SODA_PRODUCT, SODA_RE, currentCategory, isSodaName, isStockedExtra, sodaImage } from "@/features/menu/data/products"
 import { latestProofSrc, loadOrders, orderFromDb, pushOrder, readVoucher, refreshOrders, saveOrders } from "@/features/orders/services/orders.service"
 import { MIXED_MODALITY, isSplitModality, isTransferPaymentMethod, orderDbId } from "@/features/orders/utils/orders"
@@ -57,6 +56,23 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
 }) {
   const [theme, setTheme] = useState<Theme>("light")
   const [section, setSection] = useState<AdminSection>("dashboard")
+  // Each module is a step in the browser's history: «atrás» returns to the previous module of the panel
+  // (the panel opens on the dashboard: a step without a module is the dashboard; a reload rewrites its step)
+  const sectionMounted = useRef(false)
+  useEffect(() => {
+    const state = window.history.state ?? {}
+    const first = !sectionMounted.current
+    sectionMounted.current = true
+    if (state.page !== "admin" || (state.section ?? "dashboard") === section) return
+    window.history[first ? "replaceState" : "pushState"]({ ...state, section }, "")
+  }, [section])
+  useEffect(() => {
+    const onPop = (e: PopStateEvent) => {
+      if (e.state?.page === "admin") setSection(e.state.section ?? "dashboard")
+    }
+    window.addEventListener("popstate", onPop)
+    return () => window.removeEventListener("popstate", onPop)
+  }, [])
   // Sales are registered in the name of whoever is logged in (default seller)
   const sellerName = user?.name || "Administrador"
   // Only the modules this user's role may see (the backend enforces it too)
@@ -211,25 +227,6 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
       .filter((row) => String(row[7]).toLowerCase() === "sí")
       .map(supplyAsProduct)
     initialRows.producto = [...supplyProducts, ...(initialRows.producto || [])]
-    const existingClientEmails = new Set(
-      (initialRows.clientes || []).flatMap((row) =>
-        row.slice(4, 6).map((value) => String(value ?? "").trim().toLowerCase())
-          .filter((value) => value.includes("@")),
-      ),
-    )
-    const registeredClientRows = loadRegisteredClients()
-      .filter((client) => !existingClientEmails.has(client.email.toLowerCase()))
-      .map((client) => [
-        client.name,
-        client.docType ?? "",
-        client.cedula ?? "",
-        client.phone ?? "",
-        client.email,
-        "",
-        "No",
-        "Activo",
-      ])
-    initialRows.clientes = [...registeredClientRows, ...(initialRows.clientes || [])]
     return initialRows
   })
   const clientOrdersSnapshot = JSON.stringify(clientOrders)
