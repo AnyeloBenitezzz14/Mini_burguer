@@ -12,8 +12,8 @@ const ClientApp = lazy(() => import("@/features/client/pages/ClientApp"))
 const LandingPage = lazy(() => import("@/features/landing/pages/LandingPage"))
 const LicensesPage = lazy(() => import("@/features/landing/pages/LicensesPage"))
 const GuestMenuPage = lazy(() => import("@/features/menu/pages/GuestMenuPage"))
-import { addCartItem, cleanCart, kitchenNote } from "@/features/checkout/utils/cart"
-import { hideUnverifiedMenu, loadMenu, orderAdditionName, orderProductName, refreshCartProducts } from "@/features/menu/services/menu.service"
+import { addCartItem, cleanCart } from "@/features/checkout/utils/cart"
+import { cartOrderItems, hideUnverifiedMenu, loadMenu, refreshCartProducts } from "@/features/menu/services/menu.service"
 import { loadOrders, orderFromDb, refreshOrders, saveOrders } from "@/features/orders/services/orders.service"
 import { orderDbId } from "@/features/orders/utils/orders"
 const ProfilePage = lazy(() => import("@/features/profile/pages/ProfilePage"))
@@ -379,16 +379,7 @@ function AppRoutes() {
             comprobante: info.voucher,
             ...(info.voucher ? { comprobante_dudoso: !!info.voucherDoubtful } : {}),
             ...(info.mixedTransfer ? { pago_mixto: { transferencia: info.mixedTransfer } } : {}),
-            items: cart
-              .filter((item) => item.qty > 0)
-              .map((item) => ({
-                producto: orderProductName(item),
-                cantidad: item.qty,
-                salsas: item.sauces || [],
-                // The kitchen reads what to leave out and the comment in the same note
-                ...((n) => (n ? { nota: n } : {}))(kitchenNote(item.without, item.note)),
-                adiciones: (item.additions || []).map((a) => ({ nombre: orderAdditionName(a.name), cantidad: a.qty })),
-              })),
+            items: cartOrderItems(cart),
           })
           updateOrders((os) => [orderFromDb(created), ...os])
           setCart([])

@@ -1,6 +1,6 @@
 import { withoutInNote } from "@/features/checkout/utils/cart"
 import { useCallback, useEffect, useRef, useState } from "react"
-import { MOD_CFG, PAYMENT_NEXT, nextPaymentStatus, PRODUCTION_STATUSES, QUICK_FILTERS, SECTION_MODULE, SIDEBAR_MENU, STALE_ORDER_DAYS, SUPER_ADMIN_EMAIL } from "@/features/admin/config/modules"
+import { MOD_CFG, PAGE_VIEWS, PAYMENT_NEXT, nextPaymentStatus, PRODUCTION_STATUSES, QUICK_FILTERS, SECTION_MODULE, SIDEBAR_MENU, STALE_ORDER_DAYS, SUPER_ADMIN_EMAIL } from "@/features/admin/config/modules"
 import { DB_SYNC, PANEL_SYNC, saveRowToDb } from "@/features/admin/services/sync.service"
 import { getDashPeriod } from "@/features/admin/utils/dashboard"
 import { buildProductionRows, clientOrderToPanelRow, isOrderEditLocked, isPedidoProduction, isProductionEditLocked, isShopOrderRow, isSupplyProductRow, derivePedidoPayment, fixShiftedSale, isActiveStatus, isCounterClientRow, isNaturalSupplier, isReturnedLoss, isSuperAdminRow, nextAutoSaleCode, parseMainSupplies, parseMixedPurchasePack, parsePurchaseLines, permsFromDb, permsToDb, productionLabel, roleLabel, saleTypeOf, supplierRequiredKeys, supplyAsProduct, syncIdIndex, text, withId, withPanelId } from "@/features/admin/utils/rows"
@@ -1993,6 +1993,8 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
       setProductionFormError("")
     }
     if (sec === "pedidos") setPedidoOrderLines(getAdminOrderLines(rows.pedidos?.[idx]))
+    // A detail shown as a page lives in its module: opened from elsewhere (a sale, an alert), go there
+    if (PAGE_VIEWS.includes(sec)) setSection(sec as AdminSection)
     setModal({ mode: "view", section: sec, idx })
   }
   // ── Field validation: Categ. Insumos, Categ. Producto, Insumos, Productos ──
@@ -3470,11 +3472,12 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
     const storedOrders = loadOrders()
     const storedOrder = storedOrders.find((item) => item.id === order?.[0])
     const latestProof = storedOrder?.proofs?.at(-1)
-    const received = transferPayment && paymentStatus === "Pendiente de verificación" && storedOrder
-      ? Number(receivedAmount || latestProof?.amount)
-      : undefined
     const total = Number(order?.[6])
     const required = storedOrder?.deposit || total
+    // Approving = the admin saw in the bank what the client had to send (the checkout doesn't ask the amount)
+    const received = transferPayment && paymentStatus === "Pendiente de verificación" && storedOrder
+      ? Number(receivedAmount || latestProof?.amount || required)
+      : undefined
     const approvedPayment = received !== undefined ? (received >= total ? "Pagado" : "Abonado") : deposit ? "Abonado" : "Pagado"
     if (
       !order ||
@@ -3605,6 +3608,8 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
     return shop ? shop.pago === "Efectivo" || !!shop.mixed : String(order[4]) === "Efectivo" || String(order[5]) === MIXED_MODALITY
   }
   const doorDeliveryMessage = "Este pedido lo entrega y lo cobra el domiciliario: él lo deja «Pagado» y «Entregado» al recibir el dinero."
+  // To an address only the courier marks it «Entregado» (pickup or at the shop: the admin does)
+  const courierDeliversMessage = "Este pedido es a domicilio: lo marca «Entregado» el domiciliario cuando se lo entrega al cliente."
   // What's left to collect when it's handed over
   const amountDue = (order?: Row) => {
     const status = String(order?.[8] || "Pendiente")
@@ -3642,6 +3647,16 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
     ;["pedidos", "produccion", "ventas"].forEach((sec) => loadPanel(sec))
     void appAlert(`${code} quedó entregado${due > 0 ? ` y se registró el cobro de ${fmt(cash)}` : ""}.`, "Entrega confirmada")
   }
+  // An order is never deleted: «Anular» leaves it «Cancelado» (it stays in the list, its history and its sale)
+  const cancelOrder = async (orderIndex: number) => {
+    const order = rows.pedidos?.[orderIndex]
+    if (!order || ["Entregado", "Cancelado"].includes(String(order[7]))) return
+    const ok = await appConfirm(
+      `El pedido ${order[0]} quedará en estado «Cancelado». No se borra: sigue en la lista con su historial. No se puede deshacer.`,
+      { title: "Anular pedido", confirmText: "Sí, anular" },
+    )
+    if (ok) await setClientOrderStatus(orderIndex, "Cancelado")
+  }
   // The client of a cash-on-delivery order already paid at the shop: the admin may mark it «Pagado» (it's recorded)
   const markPaidAtShop = async (orderIndex: number) => {
     const order = rows.pedidos?.[orderIndex]
@@ -3656,6 +3671,10 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
     const order = rows.pedidos?.[orderIndex]
     if (!order) return
     const orderId = String(order[0])
+    if (status === "Entregado" && order[7] !== status && isHomeDelivery(order) && !isCourier) {
+      notifyError(courierDeliversMessage)
+      return
+    }
     if (status === "Entregado" && order[7] !== status && order[8] !== "Pagado") {
       notifyError(collectedAtDoor(order) ? doorDeliveryMessage : unpaidDeliveryMessage)
       return
@@ -4110,6 +4129,10 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
     if (String(sourceRow[8]) === nextStatus) return true
     const linkedOrderIndex = (rows.pedidos || []).findIndex((order) => String(order[0]) === String(sourceRow[15] ?? ""))
     const linkedOrder = rows.pedidos?.[linkedOrderIndex]
+    if (nextStatus === "Entregado" && linkedOrder && linkedOrder[7] !== "Entregado" && isHomeDelivery(linkedOrder) && !isCourier) {
+      notifyError(`${String(linkedOrder[0])}: ${courierDeliversMessage}`)
+      return false
+    }
     if (nextStatus === "Entregado" && linkedOrder && linkedOrder[8] !== "Pagado") {
       if (isCourier && collectedAtDoor(linkedOrder) && linkedOrder[7] === "En camino") {
         openView("pedidos", linkedOrderIndex)
@@ -4406,54 +4429,6 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
   )
   const topUnits = [...unitsByProduct].sort((x, y) => y[1] - x[1]).slice(0, 5)
   const TOP = topUnits.map(([name, units]) => ({ name, units, pct: Math.round((units / topUnits[0][1]) * 100) }))
-  // Least sold of the period (among products that sold at least one)
-  const LEAST = [...unitsByProduct].sort((x, y) => x[1] - y[1]).slice(0, 5).map(([name, units]) => ({ name, units }))
-  // Top 10 clients of the period by money spent
-  const byClient = new Map<string, { total: number; count: number }>()
-  periodSales.forEach((r) => {
-    const name = String(r[2] ?? "").trim() || "Sin cliente"
-    const c = byClient.get(name) ?? { total: 0, count: 0 }
-    byClient.set(name, { total: c.total + saleTotal(r), count: c.count + 1 })
-  })
-  const TOP_CLIENTS = [...byClient].sort((x, y) => y[1].total - x[1].total).slice(0, 10).map(([name, v]) => ({ name, ...v }))
-  const bySaleTotal = [...periodSales].sort((x, y) => saleTotal(y) - saleTotal(x))
-  const saleSummary = (r?: (string | number)[]) => (r ? { code: String(r[0] ?? ""), client: String(r[2] ?? ""), total: saleTotal(r) } : null)
-  const SALE_EXTREMES = { max: saleSummary(bySaleTotal[0]), min: saleSummary(bySaleTotal[bySaleTotal.length - 1]) }
-  const PERIOD_SUBTOTALS = chart.labels.map((label, i) => ({ label, total: chart.values[i] }))
-  // Annual card: this calendar year (of the chosen date) against the previous one, all from the sales rows
-  const annual = (() => {
-    const y = chartAnchor.getFullYear()
-    const inYear = (year: number) => validSales.filter((r) => dateOf(r[3])?.getFullYear() === year)
-    const thisYear = inYear(y)
-    const total = thisYear.reduce((s, r) => s + saleTotal(r), 0)
-    const prevTotal = inYear(y - 1).reduce((s, r) => s + saleTotal(r), 0)
-    const months = Array.from({ length: 12 }, () => 0)
-    thisYear.forEach((r) => { months[dateOf(r[3])!.getMonth()] += saleTotal(r) })
-    const bestMonthIdx = months.indexOf(Math.max(...months))
-    const categoryOf = new Map((rows.producto || []).map((p) => [normalizeName(p[0]), String(p[1] ?? "")]))
-    const unitsByCategory = new Map<string, number>()
-    let units = 0
-    thisYear.forEach((r) =>
-      saleLines(r).filter((l) => l.product && !l.parentId).forEach((l) => {
-        const q = Number(l.quantity) || 0
-        const cat = categoryOf.get(normalizeName(l.product)) || "Sin categoría"
-        unitsByCategory.set(cat, (unitsByCategory.get(cat) ?? 0) + q)
-        units += q
-      }),
-    )
-    const bestCategory = [...unitsByCategory].sort((a, b) => b[1] - a[1])[0]
-    const avg = (list: (string | number)[][]) => (list.length ? list.reduce((s, r) => s + saleTotal(r), 0) / list.length : 0)
-    return {
-      year: y,
-      count: thisYear.length,
-      total,
-      vsPrev: change(total, prevTotal),
-      bestMonth: total ? { name: new Date(y, bestMonthIdx, 1).toLocaleDateString("es-CO", { month: "long" }), total: months[bestMonthIdx] } : null,
-      bestCategory: bestCategory && units ? { name: bestCategory[0], pct: Math.round((bestCategory[1] / units) * 100) } : null,
-      ticket: avg(periodSales),
-      ticketVsPrev: change(avg(periodSales), avg(prevSales)),
-    }
-  })()
   const KPI = [
     {
       icon: Ico.cash,
@@ -4477,15 +4452,9 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
       good: periodReturns.length <= prevReturns,
     },
   ]
-  const returnReasons = new Map<string, number>()
-  periodReturns.forEach((r) => {
-    const reason = String(r[4] ?? "").trim() || "Otro"
-    returnReasons.set(reason, (returnReasons.get(reason) ?? 0) + 1)
-  })
   // What each role sees on the dashboard: only the blocks of the modules it handles
   const seesSales = canSee("ventas")
   const seesReturns = canSee("devoluciones")
-  const seesProduction = canSee("produccion")
   const shownKPI = KPI.filter((k) => (k.label === "Devoluciones" ? seesReturns : seesSales))
   // What the KPI badges compare against
   const prevPeriodLabel = { hoy: "el día anterior", semana: "la semana anterior", mes: "el mes anterior", año: "el año anterior" }[chartFilter]
@@ -4561,13 +4530,11 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
             : null
       return { key: m.key as AdminSection, label: m.label, total: list.length, pending }
     })
-  const RETURN_REASONS = [...returnReasons]
-    .sort((x, y) => y[1] - x[1])
-    .map(([label, n]) => ({ label, pct: Math.round((n / periodReturns.length) * 100) }))
   const ALERTS = notifications
   return {
     onSwitchToClient,
     onLogout,
+    cancelOrder,
     user,
     theme,
     setTheme,
@@ -4945,19 +4912,11 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
     unitsByProduct,
     topUnits,
     TOP,
-    LEAST,
-    TOP_CLIENTS,
-    SALE_EXTREMES,
-    PERIOD_SUBTOTALS,
-    annual,
     KPI,
-    returnReasons,
     seesSales,
     seesReturns,
-    seesProduction,
     shownKPI,
     MY_MODULES,
-    RETURN_REASONS,
     ALERTS,
   }
 }

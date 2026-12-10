@@ -1,5 +1,5 @@
 import { Fragment } from "react"
-import { MOD_CFG, NATURAL_SUPPLIER_KEYS, NATURAL_SUPPLIER_VIEW_KEYS, nextPaymentStatus, PURCHASE_ENTITIES, RETURNED_LOSS, STOCK_ORIGIN } from "@/features/admin/config/modules"
+import { MOD_CFG, NATURAL_SUPPLIER_KEYS, PAGE_VIEWS, NATURAL_SUPPLIER_VIEW_KEYS, nextPaymentStatus, PURCHASE_ENTITIES, RETURNED_LOSS, STOCK_ORIGIN } from "@/features/admin/config/modules"
 import { DB_SYNC } from "@/features/admin/services/sync.service"
 import { derivePedidoPayment, isActiveStatus, isSupplyProductRow, isCounterClientRow, isNaturalSupplier, isReturnedLoss, isStaffRole, parseMainSupplies, parseMixedPurchasePack, parsePurchaseLines, saleTypeOf, supplierDocument } from "@/features/admin/utils/rows"
 import { ADDITION_PRODUCT, SAUCES, SODA_PRODUCT, SODA_RE, currentCategory, isHitDrink, isSodaName, isStockedExtra, sodaImage } from "@/features/menu/data/products"
@@ -96,7 +96,6 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
     parsePurchaseItems,
     paymentProofDraft,
     receivedAmount,
-    setReceivedAmount,
     proofOf,
     pedidoAdditionsFor,
     pedidoOrderLines,
@@ -252,7 +251,7 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
     proveedores: "Proveedores",
   }
   const choosingSupplierType = modal.section === "proveedores" && modal.mode === "add" && !formData["15"]
-  const asPage = !!PAGE_FORMS[modal.section] && modal.mode !== "view" && !choosingSupplierType
+  const asPage = !!PAGE_FORMS[modal.section] && (modal.mode !== "view" || PAGE_VIEWS.includes(modal.section)) && !choosingSupplierType
   if (asPage !== inline) return null
   const cfg = MOD_CFG[modal.section]
   if (!cfg) return null
@@ -269,7 +268,8 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
   const isPnc = modal.section === "producto-no-conforme"
   const isSales = modal.section === "ventas"
   // Order and sale details open as a side panel: the list stays in view and ↑ ↓ go to the next one
-  const isSidePanel = modal.mode === "view" && isSales
+  // A sale's detail is a centered window like every other detail; its body scrolls inside it
+  const isSaleView = modal.mode === "view" && isSales
   // «1 de 8 ↑ ↓»: step through the list without closing (orders in their centered window, sales in the side panel)
   const hasStepper = modal.mode === "view" && (modal.section === "pedidos" || isSales)
   const sideOrder = hasStepper ? tableOrder.current[modal.section] ?? [] : []
@@ -281,6 +281,8 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
   const row = modal.idx !== null ? rows[modal.section]?.[modal.idx] : null
   const isPrincipalAdminUser =
     isUser && String(row?.[8] ?? "") === "Principal"
+  // The Administrador role keeps every permission: its name can't change, so its matrix can't be unlocked by renaming it
+  const isAdminRoleRow = isRoles && String(row?.[0] ?? "").trim().toLowerCase() === "administrador"
   const orderDetails = isPedido ? getAdminOrderLines(row || undefined) : []
   const saleOrderLines = getSaleOrderLines(isSales ? row : null)
   const saleOrderIndex = isSales
@@ -290,6 +292,8 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
   // Modules with the compact form: narrow 2-column modal, titled by entity,
   // formatted detail view ("isPurchaseModule" started with Compras, now shared)
   const purchaseEntity = PURCHASE_ENTITIES[modal.section]
+  // Title noun for modules outside PURCHASE_ENTITIES («Detalle del producto», not «Ver detalle»)
+  const entityName = ({ producto: "producto", usuarios: "usuario" } as Record<string, string>)[modal.section] ?? "registro"
   const isPurchaseModule = !!purchaseEntity
   // Sellers: active staff users (from the backend) plus whoever is logged in
   const sellerOptions = [
@@ -1176,8 +1180,8 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
 
   return (
     <div
-      className={inline ? "min-w-0" : `fixed inset-0 z-[70] flex ${isSidePanel ? "justify-end" : "items-center justify-center px-4 py-3"} ${isUser ? "lg:left-[72px]" : ""}`}
-      style={inline ? undefined : { background: isSidePanel ? "rgba(0,0,0,0.28)" : "rgba(0,0,0,0.65)" }}
+      className={inline ? "min-w-0" : `fixed inset-0 z-[70] flex items-center justify-center px-4 py-3 ${isUser ? "lg:left-[72px]" : ""}`}
+      style={inline ? undefined : { background: "rgba(0,0,0,0.65)" }}
       // Forms and details only close with their own buttons (X, Volver, Cancelar), never with a stray click outside
     >
       {discardAsk && (
@@ -1215,11 +1219,11 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
         </div>
       )}
       <div
-        className={isSidePanel ? "admin-side-panel flex h-full min-w-0 w-full max-w-3xl flex-col overflow-hidden rounded-l-2xl" : `flex min-w-0 w-full ${isRoles ? "max-w-4xl" : isPnc ? (modal.mode === "add" && !pncManual ? "max-w-xl" : "max-w-3xl") : isAdditionForm ? "max-w-md" : isSupplyProductView ? "max-w-[1400px]" : isDrinkForm || isDrinkView ? "max-w-4xl" : isProduct ? (isView ? "max-w-6xl" : "max-w-5xl") : isUser ? "max-w-2xl" : isSupplier ? (isView ? isNaturalSupplier(row?.[15]) : !formData["15"] || isNaturalSupplier(formData["15"])) ? "max-w-2xl" : "max-w-5xl" : modal.section === "cat-insumos" && isView ? "max-w-4xl" : isProductCategory || modal.section === "cat-insumos" ? "max-w-md" : isPedido ? (isView ? "max-w-6xl" : "max-w-5xl") : isSales ? "max-w-4xl" : isProduction ? (isView ? "max-w-6xl" : productionItems.length > 8 ? "max-w-6xl" : productionItems.length > 4 ? "max-w-4xl" : "max-w-3xl") : sheetBeside ? "max-w-5xl" : isSupply && isView ? (String(row?.[7]).toLowerCase() === "sí" ? "max-w-[1400px]" : "max-w-6xl") : isPurchaseModule ? "max-w-2xl" : "max-w-5xl"} flex-col overflow-hidden rounded-2xl`}
+        className={`flex min-w-0 w-full ${isRoles ? "max-w-4xl" : isPnc ? (modal.mode === "add" && !pncManual ? "max-w-xl" : "max-w-3xl") : isAdditionForm ? "max-w-md" : isSupplyProductView ? "max-w-[1400px]" : isDrinkForm || isDrinkView ? "max-w-4xl" : isProduct ? (isView ? "max-w-6xl" : "max-w-5xl") : isUser ? "max-w-2xl" : isSupplier ? (isView ? isNaturalSupplier(row?.[15]) : !formData["15"] || isNaturalSupplier(formData["15"])) ? "max-w-2xl" : "max-w-5xl" : modal.section === "cat-insumos" && isView ? "max-w-4xl" : isProductCategory || modal.section === "cat-insumos" ? "max-w-md" : isPedido ? (isView ? "max-w-6xl" : "max-w-5xl") : isSales ? "max-w-4xl" : isProduction ? (isView ? "max-w-6xl" : productionItems.length > 8 ? "max-w-6xl" : productionItems.length > 4 ? "max-w-4xl" : "max-w-3xl") : sheetBeside ? "max-w-5xl" : isSupply && isView ? (String(row?.[7]).toLowerCase() === "sí" ? "max-w-[1400px]" : "max-w-6xl") : isPurchaseModule ? "max-w-2xl" : "max-w-5xl"} flex-col overflow-hidden rounded-2xl`}
         style={{
           background: t.card,
           border: `1px solid ${t.border}`,
-          maxHeight: isSidePanel ? "100vh" : isPurchaseModule || isProduct || isRoles || isUser ? "94vh" : "88vh",
+          maxHeight: isPurchaseModule || isProduct || isRoles || isUser ? "94vh" : "88vh",
           // As a page: as wide as its content needs (fields that span the whole screen are hard to read), lined up
           // with the module's title; it grows with its content and the page scrolls, the save bar stays at the bottom
           ...(inline
@@ -1238,8 +1242,8 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
           style={{ borderBottom: `1px solid ${t.border}` }}
         >
           <div className="flex min-w-0 items-center gap-2">
-          {/* Back arrow on every form: same as «Cancelar» (also returns to the form that opened this one) */}
-          {!isView && (
+          {/* Back arrow on every form and page: same as «Cancelar» (also returns to the form that opened this one) */}
+          {(!isView || inline) && (
             <button
               type="button"
               onClick={requestCloseModal}
@@ -1264,10 +1268,10 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
                   ? `Editar ${purchaseEntity.name}`
                   : `Detalle ${purchaseEntity.fem ? "de la" : "del"} ${purchaseEntity.name}`
               : modal.mode === "add"
-                ? "Nuevo registro"
+                ? `Nuevo ${entityName}`
                 : modal.mode === "edit"
-                  ? "Editar registro"
-                  : "Ver detalle"}
+                  ? `Editar ${entityName}`
+                  : `Detalle del ${entityName}`}
           </h3>
           {chosenSupplierType && (
             <span
@@ -1335,7 +1339,7 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
           </div>
         </div>
         <div
-          className={`${isSales && isView ? "print-receipt " : ""}min-w-0 ${inline ? "" : "overflow-x-hidden"} ${inline ? "" : isRoles || isUser || isSidePanel ? "min-h-0 flex-1 overflow-y-auto" : "overflow-y-auto"} px-4 ${isUser ? "py-2.5 sm:px-5" : "py-4 sm:px-5"} ${
+          className={`${isSales && isView ? "print-receipt " : ""}min-w-0 ${inline ? "" : "overflow-x-hidden"} ${inline ? "" : isRoles || isUser || isSaleView ? "min-h-0 flex-1 overflow-y-auto" : "overflow-y-auto"} px-4 ${isUser ? "py-2.5 sm:px-5" : "py-4 sm:px-5"} ${
             isUser
               ? "grid content-start grid-cols-2 gap-x-3 gap-y-2.5 sm:gap-x-4"
               : isRoles && !isView
@@ -1362,7 +1366,7 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
                   : "flex flex-col gap-3"
           }`}
           style={{
-            maxHeight: isPurchaseModule || isProduct || isSidePanel || (isPedido && isView) ? undefined : isRoles ? undefined : isUser ? "58vh" : "65vh",
+            maxHeight: inline || isPurchaseModule || isProduct || isSaleView || (isPedido && isView) ? undefined : isRoles ? undefined : isUser ? "58vh" : "65vh",
             // A visible (thin) scrollbar tells the user there are more fields below
             scrollbarWidth: "thin",
           }}
@@ -1648,7 +1652,8 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
               </div>
               {(() => {
                 // In view mode, show the resale product’s stock, margin and serving instructions.
-                if (isView && (row?.[1] === SODA_PRODUCT || row?.[1] === ADDITION_PRODUCT)) {
+                // An addition with a recipe (Combo con papas) is prepared, not bought: it shows its ficha below, like a burger
+                if (isView && (row?.[1] === SODA_PRODUCT || (row?.[1] === ADDITION_PRODUCT && !getProductRecipe(row).length))) {
                   // Its purchases set its stock and cost on the product itself
                   const cost = Number(row[13]) || 0
                   const price = Number(row[2]) || 0
@@ -1750,6 +1755,12 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
                         <span className="rounded-full px-2 py-0.5 text-[10px] font-semibold" style={{ background: `${C.mustard}18`, color: C.mustard }}>
                           Versión {version}
                         </span>
+                        {isView && row?.[1] === ADDITION_PRODUCT && (
+                          // Its stock is what its supplies leave free (the server works it out from the recipe)
+                          <span className="rounded-full px-2 py-0.5 text-[10px] font-semibold" style={{ background: t.input, color: t.text }}>
+                            Alcanza para {Number(row[12]) || 0} und
+                          </span>
+                        )}
                       </div>
                       {!isView && (
                         <button
@@ -5575,6 +5586,7 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
                           : undefined
                       }
                       onChange={(e) => updateFieldValue(e.target.value)}
+                      readOnly={isAdminRoleRow && modal.mode === "edit" && f.key === "0"}
                       onBlur={() => {
                         if (requiredFormField) {
                           setFormFieldErrors(
@@ -6393,6 +6405,120 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
                         </div>
                       )
                     })()}
+                    {/* The proof up here, beside «Aprobar comprobante» (right): seen without scrolling */}
+              {(proofOf(modal.idx!) || paymentProofDraft) && (
+                <div className="rounded-2xl px-4 py-3" style={{ border: `1px solid ${t.border}` }}>
+                  <h4 className="mb-2 text-xs font-bold uppercase tracking-wide" style={{ color: t.text }}>
+                    Comprobante de transferencia
+                  </h4>
+                  {/* The image (a phone capture: tall and narrow) beside its validator, so no width goes to waste */}
+                  <div className="grid gap-3 sm:grid-cols-[minmax(0,200px)_minmax(0,1fr)] sm:items-start">
+                  {/* Click it to see it big (another click closes it) */}
+                  <ProofImage
+                    src={proofOf(modal.idx!) || paymentProofDraft}
+                    alt={`Comprobante de pago de ${String(row?.[0] ?? "pedido")}`}
+                    className="max-h-80 w-full rounded-xl object-contain object-top"
+                    zoomClassName={PROOF_ZOOM}
+                  />
+                  <div className="min-w-0 [&>*:first-child]:mt-0">
+                  {(() => {
+                    // Validator: what the system already checked when the client sent it, and what's left for you
+                    const shopOrder = loadOrders().find((order) => order.id === row?.[0])
+                    const proofs = shopOrder?.proofs ?? []
+                    const last = proofs[proofs.length - 1]
+                    const total = Number(row?.[6]) || shopOrder?.total || 0
+                    const deposit = shopOrder?.deposit
+                    const owed = deposit ? (String(row?.[8]) === "Abonado" ? total - deposit : deposit) : total
+                    const check = (ok: boolean | null, text: string) => (
+                      <li className="flex items-start gap-1.5">
+                        <span className="mt-px font-bold" style={{ color: ok === null ? t.muted : ok ? "#2E7D60" : C.red }}>{ok === null ? "•" : ok ? "✓" : "✗"}</span>
+                        <span style={{ color: t.text }}>{text}</span>
+                      </li>
+                    )
+                    return (
+                      <>
+                        {last && (
+                          <div className="mt-2 rounded-xl px-3 py-2.5 text-xs" style={{ background: t.cardAlt, border: `1px solid ${t.border}` }}>
+                            <div className="mb-1.5 text-[11px] font-bold uppercase tracking-wide" style={{ color: C.mustard }}>Validador de la transferencia</div>
+                            {last.doubtful && (
+                              <p role="alert" className="mb-2 rounded-lg px-2.5 py-2 font-semibold leading-snug" style={{ background: `${C.red}12`, color: C.red, border: `1px solid ${C.red}33` }}>
+                                ⚠ No parece un comprobante real: la app no encontró datos de una transferencia (banco, valor, «exitosa») en la imagen y el cliente la envió igual. Revísala con cuidado en la app del banco antes de aprobar.
+                              </p>
+                            )}
+                            {last.reference || last.amount ? (
+                              <ul className="flex flex-col gap-1">
+                                {last.reference && check(true, `Referencia ${last.reference}: no se ha usado en otro pedido`)}
+                                {check(true, "La imagen no se repite en otro pedido")}
+                                {check(null, `El cliente dice que transfirió ${fmt(last.amount ?? 0)}: confírmalo en la app del banco`)}
+                              </ul>
+                            ) : (
+                              <p style={{ color: t.muted }}>Confirma en la app del banco que llegaron {fmt(owed)}.</p>
+                            )}
+                            {(() => {
+                              // What the bank shows was received, and from it what the client still owes
+                              const status = String(row?.[8] || "Pendiente")
+                              const paidBefore = deposit && status === "Abonado" ? deposit : 0
+                              // What the client declared, or else what they had to send (approving confirms it arrived)
+                              const typed = receivedAmount === "" ? String(last.amount ?? owed) : receivedAmount
+                              const received = Number(typed) || 0
+                              const left = total - paidBefore - received
+                              const coversDeposit = !!deposit && !paidBefore && received >= deposit
+                              const suggestion = left <= 0 || coversDeposit
+                              const line = (label: string, value: string, color: string = t.text, strong = false) => (
+                                <div className="flex items-baseline justify-between gap-3">
+                                  <span style={{ color: t.muted }}>{label}</span>
+                                  <span className={`tabular-nums ${strong ? "text-sm font-bold" : "font-semibold"}`} style={{ color }}>{value}</span>
+                                </div>
+                              )
+                              return status === "Pagado" ? null : (
+                                <div className="mt-2.5 rounded-lg px-3 py-2.5" style={{ background: t.card, border: `1px solid ${t.border}` }}>
+                                  <div className="flex flex-col gap-1">
+                                    {line("Total del pedido", fmt(total))}
+                                    {paidBefore > 0 && line("Ya pagó (abono)", `− ${fmt(paidBefore)}`)}
+                                    {line("Recibido ahora", `− ${fmt(received)}`)}
+                                    <div className="mt-1 border-t pt-1.5" style={{ borderColor: t.border }}>
+                                      {left > 0
+                                        ? line(coversDeposit ? "Debe pagar al recibir" : "Le falta por pagar", fmt(left), coversDeposit ? "var(--admin-heading-gold)" : C.red, true)
+                                        : line(left < 0 ? `No debe nada · sobran ${fmt(-left)}` : "No debe nada más", "✓ Pagado completo", "#2E7D60", true)}
+                                    </div>
+                                    {received > 0 && received < owed && (
+                                      <p className="mt-1 font-semibold" style={{ color: C.red }}>
+                                        No alcanza para lo que debía transferir ahora ({fmt(owed)}{deposit && !paidBefore ? ", el abono del 50%" : ""}).
+                                      </p>
+                                    )}
+                                  </div>
+                                  {/* «Aprobar comprobante» (below) sets the payment and sends the order to production */}
+                                  {suggestion && received >= owed && status === "Pendiente de verificación" && (
+                                    <p className="mt-2 font-semibold" style={{ color: "#2E7D60" }}>
+                                      ✓ Cubre lo que debía: al aprobar el comprobante, el pago queda «{left > 0 ? "Abonado" : "Pagado"}».
+                                    </p>
+                                  )}
+                                </div>
+                              )
+                            })()}
+                          </div>
+                        )}
+                        {proofs.length > 1 && (
+                          <div className="mt-2">
+                            <div className="mb-1 text-[11px] font-semibold" style={{ color: t.muted }}>Todos los comprobantes ({proofs.length}) · toca uno para verlo grande</div>
+                            <div className="grid grid-cols-4 gap-1.5">
+                              {proofs.map((proof, index) => (
+                                <div key={index} className="overflow-hidden rounded-lg" style={{ border: `1px solid ${t.border}` }}>
+                                  <ProofImage src={shopOrder ? proofSrc(shopOrder, proof, index) : proof.image ?? ""} alt={`Comprobante ${index + 1}${proof.reference ? ` · ref. ${proof.reference}` : ""}`} className="h-20 w-full object-cover" zoomClassName={PROOF_ZOOM} />
+                                  {proof.amount ? <div className="truncate px-1 text-[10px]" style={{ color: t.muted }}>{fmt(proof.amount)}</div> : null}
+                                  {proof.doubtful && <div className="truncate px-1 text-[10px] font-bold" style={{ color: C.red }} title="No parece un comprobante real">⚠ Dudoso</div>}
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </>
+                    )
+                  })()}
+                  </div>
+                  </div>
+                </div>
+              )}
                     <div className="rounded-2xl px-4 py-3" style={{ border: `1px solid ${t.border}` }}>
                       {title(`Productos (${groups.length})`)}
                       {groups.length ? (
@@ -6565,10 +6691,12 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
                       const at = flow.indexOf(current)
                       const final = ["Entregado", "Cancelado"].includes(current)
                       return [...new Set([current, ...flow, "Cancelado"])].filter(Boolean).map((status) => {
-                        const passed = status !== current && (final || (status !== "Cancelado" && flow.indexOf(status) < at))
+                        // To an address «Entregado» is the courier's (pickup or at the shop: the admin's)
+                        const courierOnly = status === "Entregado" && status !== current && isHomeDelivery(row) && !isCourier
+                        const passed = status !== current && (final || courierOnly || (status !== "Cancelado" && flow.indexOf(status) < at))
                         return (
                           <option key={status} value={status} disabled={passed} style={passed ? { color: "#9a958c" } : undefined}>
-                            {status}
+                            {courierOnly ? "Entregado (lo marca el domiciliario)" : status}
                           </option>
                         )
                       })
@@ -6582,6 +6710,8 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
                     ? "Pagado: la venta ya quedó registrada."
                     : collectedAtDoor(row) && !isCourier
                       ? "Se paga al recibirlo: el domiciliario lo cobra y lo deja «Pagado» y «Entregado»."
+                      : isHomeDelivery(row) && !isCourier && String(row?.[7]) !== "Entregado"
+                        ? "Es a domicilio: lo marca «Entregado» el domiciliario cuando se lo entrega al cliente."
                       : "Los estados solo avanzan; al pasar el pago a «Pagado» se crea la venta."}
                   {" "}Su orden de producción y su venta van en el mismo estado{loadOrders().some((order) => order.id === row?.[0]) ? ", y el cliente lo ve en su pedido" : ""}.
                 </p>
@@ -6698,134 +6828,6 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
               )}
                 </div>
               </div>
-              {(proofOf(modal.idx!) || paymentProofDraft) && (
-                <div className="rounded-2xl px-4 py-3" style={{ border: `1px solid ${t.border}` }}>
-                  <h4 className="mb-2 text-xs font-bold uppercase tracking-wide" style={{ color: t.text }}>
-                    Comprobante de transferencia
-                  </h4>
-                  {/* The image (a phone capture: tall and narrow) beside its validator, so no width goes to waste */}
-                  <div className="grid gap-3 sm:grid-cols-[minmax(0,120px)_minmax(0,1fr)] sm:items-start">
-                  {/* Click it to see it big (another click closes it) */}
-                  <ProofImage
-                    src={proofOf(modal.idx!) || paymentProofDraft}
-                    alt={`Comprobante de pago de ${String(row?.[0] ?? "pedido")}`}
-                    className="max-h-56 w-full rounded-xl object-contain object-top"
-                    zoomClassName={PROOF_ZOOM}
-                  />
-                  <div className="min-w-0 [&>*:first-child]:mt-0">
-                  {(() => {
-                    // Validator: what the system already checked when the client sent it, and what's left for you
-                    const shopOrder = loadOrders().find((order) => order.id === row?.[0])
-                    const proofs = shopOrder?.proofs ?? []
-                    const last = proofs[proofs.length - 1]
-                    const total = Number(row?.[6]) || shopOrder?.total || 0
-                    const deposit = shopOrder?.deposit
-                    const owed = deposit ? (String(row?.[8]) === "Abonado" ? total - deposit : deposit) : total
-                    const check = (ok: boolean | null, text: string) => (
-                      <li className="flex items-start gap-1.5">
-                        <span className="mt-px font-bold" style={{ color: ok === null ? t.muted : ok ? "#2E7D60" : C.red }}>{ok === null ? "•" : ok ? "✓" : "✗"}</span>
-                        <span style={{ color: t.text }}>{text}</span>
-                      </li>
-                    )
-                    return (
-                      <>
-                        {last && (
-                          <div className="mt-2 rounded-xl px-3 py-2.5 text-xs" style={{ background: t.cardAlt, border: `1px solid ${t.border}` }}>
-                            <div className="mb-1.5 text-[11px] font-bold uppercase tracking-wide" style={{ color: C.mustard }}>Validador de la transferencia</div>
-                            {last.doubtful && (
-                              <p role="alert" className="mb-2 rounded-lg px-2.5 py-2 font-semibold leading-snug" style={{ background: `${C.red}12`, color: C.red, border: `1px solid ${C.red}33` }}>
-                                ⚠ No parece un comprobante real: la app no encontró datos de una transferencia (banco, valor, «exitosa») en la imagen y el cliente la envió igual. Revísala con cuidado en la app del banco antes de aprobar.
-                              </p>
-                            )}
-                            {last.reference || last.amount ? (
-                              <ul className="flex flex-col gap-1">
-                                {last.reference && check(true, `Referencia ${last.reference}: no se ha usado en otro pedido`)}
-                                {check(true, "La imagen no se repite en otro pedido")}
-                                {check(null, `El cliente dice que transfirió ${fmt(last.amount ?? 0)}: confírmalo en la app del banco`)}
-                              </ul>
-                            ) : (
-                              <p style={{ color: t.muted }}>Confirma el monto recibido en la app del banco.</p>
-                            )}
-                            {(() => {
-                              // What the bank shows was received, and from it what the client still owes
-                              const status = String(row?.[8] || "Pendiente")
-                              const paidBefore = deposit && status === "Abonado" ? deposit : 0
-                              const typed = receivedAmount === "" ? String(last.amount ?? "") : receivedAmount
-                              const received = Number(typed) || 0
-                              const left = total - paidBefore - received
-                              const coversDeposit = !!deposit && !paidBefore && received >= deposit
-                              const suggestion = left <= 0 || coversDeposit
-                              const line = (label: string, value: string, color: string = t.text, strong = false) => (
-                                <div className="flex items-baseline justify-between gap-3">
-                                  <span style={{ color: t.muted }}>{label}</span>
-                                  <span className={`tabular-nums ${strong ? "text-sm font-bold" : "font-semibold"}`} style={{ color }}>{value}</span>
-                                </div>
-                              )
-                              return status === "Pagado" ? null : (
-                                <div className="mt-2.5 rounded-lg px-3 py-2.5" style={{ background: t.card, border: `1px solid ${t.border}` }}>
-                                  <label className="flex flex-col gap-1 font-semibold" style={{ color: t.text }}>
-                                    ¿Cuánto recibiste según el banco?
-                                    <span className="flex items-center gap-2 rounded-lg px-3 py-1.5" style={{ background: t.input, border: `1.5px solid ${t.inputB}` }}>
-                                      <span style={{ color: t.muted }}>$</span>
-                                      <input
-                                        type="text"
-                                        inputMode="numeric"
-                                        value={typed ? Number(typed).toLocaleString("es-CO") : ""}
-                                        onChange={(e) => setReceivedAmount(e.target.value.replace(/\D/g, ""))}
-                                        placeholder="0"
-                                        aria-label="Valor recibido"
-                                        className="w-full bg-transparent text-sm font-semibold tabular-nums outline-none"
-                                        style={{ color: t.text }}
-                                      />
-                                    </span>
-                                  </label>
-                                  <div className="mt-2 flex flex-col gap-1">
-                                    {line("Total del pedido", fmt(total))}
-                                    {paidBefore > 0 && line("Ya pagó (abono)", `− ${fmt(paidBefore)}`)}
-                                    {line("Recibido ahora", `− ${fmt(received)}`)}
-                                    <div className="mt-1 border-t pt-1.5" style={{ borderColor: t.border }}>
-                                      {left > 0
-                                        ? line(coversDeposit ? "Debe pagar al recibir" : "Le falta por pagar", fmt(left), coversDeposit ? "var(--admin-heading-gold)" : C.red, true)
-                                        : line(left < 0 ? `No debe nada · sobran ${fmt(-left)}` : "No debe nada más", "✓ Pagado completo", "#2E7D60", true)}
-                                    </div>
-                                    {received > 0 && received < owed && (
-                                      <p className="mt-1 font-semibold" style={{ color: C.red }}>
-                                        No alcanza para lo que debía transferir ahora ({fmt(owed)}{deposit && !paidBefore ? ", el abono del 50%" : ""}).
-                                      </p>
-                                    )}
-                                  </div>
-                                  {/* «Aprobar comprobante» (below) sets the payment and sends the order to production */}
-                                  {suggestion && received >= owed && status === "Pendiente de verificación" && (
-                                    <p className="mt-2 font-semibold" style={{ color: "#2E7D60" }}>
-                                      ✓ Cubre lo que debía: al aprobar el comprobante, el pago queda «{left > 0 ? "Abonado" : "Pagado"}».
-                                    </p>
-                                  )}
-                                </div>
-                              )
-                            })()}
-                          </div>
-                        )}
-                        {proofs.length > 1 && (
-                          <div className="mt-2">
-                            <div className="mb-1 text-[11px] font-semibold" style={{ color: t.muted }}>Todos los comprobantes ({proofs.length}) · toca uno para verlo grande</div>
-                            <div className="grid grid-cols-4 gap-1.5">
-                              {proofs.map((proof, index) => (
-                                <div key={index} className="overflow-hidden rounded-lg" style={{ border: `1px solid ${t.border}` }}>
-                                  <ProofImage src={shopOrder ? proofSrc(shopOrder, proof, index) : proof.image ?? ""} alt={`Comprobante ${index + 1}${proof.reference ? ` · ref. ${proof.reference}` : ""}`} className="h-20 w-full object-cover" zoomClassName={PROOF_ZOOM} />
-                                  {proof.amount ? <div className="truncate px-1 text-[10px]" style={{ color: t.muted }}>{fmt(proof.amount)}</div> : null}
-                                  {proof.doubtful && <div className="truncate px-1 text-[10px] font-bold" style={{ color: C.red }} title="No parece un comprobante real">⚠ Dudoso</div>}
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-                      </>
-                    )
-                  })()}
-                  </div>
-                  </div>
-                </div>
-              )}
               </div>
             </div>
           )}
@@ -6864,7 +6866,8 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
                   </div>
                 </div>
                 <div className="md:col-start-2">{paymentSummary(rows.pedidos?.find((order) => String(order[0]) === String(row[9])), row)}</div>
-                <div className="rounded-2xl px-4 py-3 md:row-span-2" style={{ border: `1px solid ${t.border}` }}>
+                {/* Products on the left from the top; payment, sale data, order and proof stack on the right */}
+                <div className="self-start rounded-2xl px-4 py-3 md:col-start-1 md:row-span-4 md:row-start-2" style={{ border: `1px solid ${t.border}` }}>
                   {title(`Productos (${groups.length})`)}
                   {groups.length ? (
                     groups.map((group) => {
@@ -6966,7 +6969,7 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
           {isRoles && !isView && (
             <div className="sm:col-span-2">
               <RolesPermMatrix
-                roleName={formData["0"] || ""}
+                roleName={isAdminRoleRow ? String(row?.[0]) : formData["0"] || ""}
                 // A new role keeps its checks under a fixed draft key, so typing the name never loses them
                 permissionKey={modal.mode === "edit" && row ? String(row[0] ?? "") : "__nuevo_rol__"}
               />

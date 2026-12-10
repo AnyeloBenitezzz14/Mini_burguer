@@ -47,7 +47,8 @@ export const SAUCES = [
 ]
 
 // `stock`: bought units left (loadMenu); undefined = not controlled
-export type MenuAddition = { name: string; price: number; stock?: number }
+// inactive: desactivada en el panel; se ve en gris y no se puede elegir
+export type MenuAddition = { name: string; price: number; stock?: number; inactive?: boolean }
 
 export const ADDITIONS: MenuAddition[] = [
   { name: "Queso", price: 8000 },

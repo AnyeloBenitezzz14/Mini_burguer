@@ -22,6 +22,7 @@ export default function GenericTable(adminState: AdminPanelState): ReactNode {
     ProductionStatusSelect,
     anulled,
     canDo,
+    cancelOrder,
     pendingReturnOrders,
     approveReturnExchange,
     saleReturnBlock,
@@ -514,6 +515,24 @@ export default function GenericTable(adminState: AdminPanelState): ReactNode {
           // An order (or its production order) that can't be edited anymore shows no edit button at all
           disabledAction("Editar", Ico.edit)
         )}
+        {/* Orders are annulled (state «Cancelado»), never deleted */}
+        {section === "pedidos" && (() => {
+          const status = String(orderRow?.[7] ?? "")
+          if (!canDo(section, "EDITAR") || ["Entregado", "Cancelado"].includes(status)) return disabledAction("Anular", Ico.ban)
+          return (
+            <button
+              type="button"
+              title="Anular (queda «Cancelado»)"
+              aria-label={`Anular pedido ${String(orderRow?.[0] ?? "")}`}
+              aria-haspopup="dialog"
+              onClick={() => cancelOrder(rowIndex)}
+              className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg hover:opacity-80"
+              style={{ color: C.red, background: `${C.red}15` }}
+            >
+              {Ico.ban}
+            </button>
+          )
+        })()}
         {section === "perdidas" && (() => {
           const lossRow = rows.perdidas?.[rowIndex]
           const canReturn =
@@ -594,7 +613,7 @@ export default function GenericTable(adminState: AdminPanelState): ReactNode {
               ? deleteButton
               : disabledAction("Eliminar", Ico.trash)
           )
-        ) : section === "perdidas" ? null : noDelete ? (
+        ) : section === "perdidas" || section === "pedidos" ? null : noDelete ? (
           canDo(section, "ELIMINAR") ? (
             isAnulled ? (
               <button
