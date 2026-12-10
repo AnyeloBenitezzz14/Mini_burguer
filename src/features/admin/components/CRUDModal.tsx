@@ -1,7 +1,7 @@
 import { Fragment } from "react"
 import { MOD_CFG, NATURAL_SUPPLIER_KEYS, PAGE_VIEWS, NATURAL_SUPPLIER_VIEW_KEYS, nextPaymentStatus, PURCHASE_ENTITIES, RETURNED_LOSS, STOCK_ORIGIN } from "@/features/admin/config/modules"
 import { DB_SYNC } from "@/features/admin/services/sync.service"
-import { derivePedidoPayment, isActiveStatus, isSupplyProductRow, isCounterClientRow, isNaturalSupplier, isReturnedLoss, isStaffRole, parseMainSupplies, parseMixedPurchasePack, parsePurchaseLines, saleTypeOf, supplierDocument } from "@/features/admin/utils/rows"
+import { derivePedidoPayment, isActiveStatus, isAdminRole, isSupplyProductRow, isCounterClientRow, isNaturalSupplier, isReturnedLoss, isStaffRole, parseMainSupplies, parseMixedPurchasePack, parsePurchaseLines, saleTypeOf, supplierDocument } from "@/features/admin/utils/rows"
 import { ADDITION_PRODUCT, SAUCES, SODA_PRODUCT, SODA_RE, currentCategory, isHitDrink, isSodaName, isStockedExtra, sodaImage } from "@/features/menu/data/products"
 import { loadOrders, proofSrc } from "@/features/orders/services/orders.service"
 import { APPROVAL_MIN, ORDER_STEPS, isSplitModality, isTransferPaymentMethod, panelPaymentLabel } from "@/features/orders/utils/orders"
@@ -282,7 +282,7 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
   const isPrincipalAdminUser =
     isUser && String(row?.[8] ?? "") === "Principal"
   // The Administrador role keeps every permission: its name can't change, so its matrix can't be unlocked by renaming it
-  const isAdminRoleRow = isRoles && String(row?.[0] ?? "").trim().toLowerCase() === "administrador"
+  const isAdminRoleRow = isRoles && isAdminRole(row?.[0])
   const orderDetails = isPedido ? getAdminOrderLines(row || undefined) : []
   const saleOrderLines = getSaleOrderLines(isSales ? row : null)
   const saleOrderIndex = isSales

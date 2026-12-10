@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { MOD_CFG, PAGE_VIEWS, PAYMENT_NEXT, nextPaymentStatus, PRODUCTION_STATUSES, QUICK_FILTERS, SECTION_MODULE, SIDEBAR_MENU, STALE_ORDER_DAYS, SUPER_ADMIN_EMAIL } from "@/features/admin/config/modules"
 import { DB_SYNC, PANEL_SYNC, saveRowToDb } from "@/features/admin/services/sync.service"
 import { getDashPeriod } from "@/features/admin/utils/dashboard"
-import { buildProductionRows, clientOrderToPanelRow, isOrderEditLocked, isPedidoProduction, isProductionEditLocked, isShopOrderRow, isSupplyProductRow, derivePedidoPayment, fixShiftedSale, isActiveStatus, isCounterClientRow, isNaturalSupplier, isReturnedLoss, isSuperAdminRow, nextAutoSaleCode, parseMainSupplies, parseMixedPurchasePack, parsePurchaseLines, permsFromDb, permsToDb, productionLabel, roleLabel, saleTypeOf, supplierRequiredKeys, supplyAsProduct, syncIdIndex, text, withId, withPanelId } from "@/features/admin/utils/rows"
+import { buildProductionRows, clientOrderToPanelRow, isAdminRole, isOrderEditLocked, isPedidoProduction, isProductionEditLocked, isShopOrderRow, isSupplyProductRow, derivePedidoPayment, fixShiftedSale, isActiveStatus, isCounterClientRow, isNaturalSupplier, isReturnedLoss, isSuperAdminRow, nextAutoSaleCode, parseMainSupplies, parseMixedPurchasePack, parsePurchaseLines, permsFromDb, permsToDb, productionLabel, roleLabel, saleTypeOf, supplierRequiredKeys, supplyAsProduct, syncIdIndex, text, withId, withPanelId } from "@/features/admin/utils/rows"
 import { loadRegisteredClients } from "@/features/auth/services/auth.service"
 import { ADDITION_PRODUCT, SODA_PRODUCT, SODA_RE, currentCategory, isSodaName, isStockedExtra, sodaImage } from "@/features/menu/data/products"
 import { latestProofSrc, loadOrders, orderFromDb, pushOrder, readVoucher, refreshOrders, saveOrders } from "@/features/orders/services/orders.service"
@@ -1083,7 +1083,7 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
       const id = role[DB_SYNC.roles.idIndex]
       const name = String(role[0] ?? "")
       // A role whose permissions haven't loaded yet is never sent: it would be saved empty (wiping it) for a moment
-      if (!id || name.toLowerCase() === "administrador" || !rolesPerms[name]) continue
+      if (!id || isAdminRole(name) || !rolesPerms[name]) continue
       const permisos = permsToDb(rolesPerms[name])
       const json = JSON.stringify(permisos)
       if (permsSaved.current.get(id) === json) continue
@@ -1552,7 +1552,7 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
     if (mode === "edit" && modal.idx !== null && isSuperAdminRow(sec, rows.usuarios?.[modal.idx])) {
       if (key === "4" && trimmed.toLowerCase() !== SUPER_ADMIN_EMAIL)
         return `El correo del superadministrador siempre es ${SUPER_ADMIN_EMAIL}.`
-      if (key === "3" && trimmed.toLowerCase() !== "administrador")
+      if (key === "3" && !isAdminRole(trimmed))
         return "El superadministrador siempre tiene el rol Administrador."
     }
 
@@ -3223,7 +3223,7 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
     }
   }
   const isStatusLocked = (sec: string, row: (string | number)[]) =>
-    (sec === "roles" && String(row[0] ?? "").trim().toLowerCase() === "administrador") ||
+    (sec === "roles" && isAdminRole(row[0])) ||
     isSuperAdminRow(sec, row) ||
     isCounterClientRow(sec, row)
   const getAnulAssessment = (
