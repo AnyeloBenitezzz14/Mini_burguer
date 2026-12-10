@@ -47,6 +47,7 @@ export default function ProductCatalog({
 }) {
   const [activeCat, setActiveCat] = useState("todos")
   const [localSearch, setSearch] = useState("")
+  const [priceOrder, setPriceOrder] = useState<"" | "asc" | "desc">("")
   const search = normalizeName(menuSearch ?? localSearch)
   const [pg, setPg] = useState(0)
   useEffect(() => {
@@ -135,18 +136,6 @@ export default function ProductCatalog({
     ? orderedProducts.slice(pg * pageSize, (pg + 1) * pageSize)
     : orderedProducts
   const visiblePages = visiblePaginationPages(pg, totalPages)
-  // Search typed in the header's magnifier
-  useEffect(() => {
-    const onSearch = (e: Event) => {
-      setSearch(String((e as CustomEvent).detail ?? ""))
-      setActiveCat("todos")
-      setPriceOrder("")
-      setPg(0)
-      topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
-    }
-    window.addEventListener("menu-search", onSearch)
-    return () => window.removeEventListener("menu-search", onSearch)
-  }, [])
   const switchCat = (id: string) => {
     setActiveCat(id)
     setPg(0)
@@ -296,6 +285,20 @@ export default function ProductCatalog({
           )}
         </div>
       )}
+      <select
+        aria-label="Ordenar por precio"
+        value={priceOrder}
+        onChange={(event) => {
+          setPriceOrder(event.target.value as typeof priceOrder)
+          setPg(0)
+        }}
+        className={`cursor-pointer rounded-full px-4 text-sm ${compact ? "mb-3 py-2" : "mb-4 py-2.5"}`}
+        style={{ background: dark ? "#211D17" : "#fff", border: `1.5px solid ${dark ? "#80652F" : gold}`, color: dark ? TEXT : C.dark }}
+      >
+        <option value="">Recomendados</option>
+        <option value="asc">Menor precio</option>
+        <option value="desc">Mayor precio</option>
+      </select>
       {/* Count */}
       <p className={`${compact ? "mb-2 text-xs" : "mb-4 text-sm"}`} style={{ color: MUTED }}>
         {filtered.length} productos

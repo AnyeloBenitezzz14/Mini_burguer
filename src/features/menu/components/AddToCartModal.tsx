@@ -801,7 +801,7 @@ export default function AddToCartModal({
                             )}
                           </span>
                         </div>
-                        <QtyStepper value={q} onChange={(n) => setAdd(a.name, n)} max={addMax(a)} disabledPlus={soldOut} onLimit={a.stock == null ? undefined : () => showAdditionLimit(a)} label={a.name} color={accent} text={TEXT} />
+                        <QtyStepper value={q} onChange={(n) => setAdd(a.name, n)} max={addMax(a)} disabledPlus={soldOut} onLimit={a.stock == null ? undefined : () => showStockLimit(a, "adición")} label={a.name} color={accent} text={TEXT} />
                       </div>
                     )
                   })}

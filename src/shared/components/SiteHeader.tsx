@@ -240,59 +240,6 @@ export default function SiteHeader({
               </div>
             )}
             {onOrder && (
-            // The magnifier opens a search box; Enter filters the menu on this page (ProductCatalog listens)
-            <form
-              role="search"
-              onSubmit={(e) => {
-                e.preventDefault()
-                window.dispatchEvent(new CustomEvent("menu-search", { detail: query.trim() }))
-              }}
-              className="hidden sm:flex min-h-11 items-center rounded-full transition-all duration-300"
-              style={{
-                background: searchOpen ? (scrolled && !dark ? "#fff" : "rgba(19,17,14,0.55)") : "transparent",
-                border: `1px solid ${searchOpen ? (scrolled ? BORDER : "rgba(255,255,255,0.35)") : "transparent"}`,
-              }}
-            >
-              <button
-                type={searchOpen && query.trim() ? "submit" : "button"}
-                aria-label={searchOpen ? "Buscar en el menú" : "Abrir búsqueda"}
-                onClick={() => {
-                  if (!searchOpen) setSearchOpen(true)
-                }}
-                className="m-1 flex h-9 w-9 flex-shrink-0 cursor-pointer items-center justify-center rounded-full"
-                style={{ background: searchOpen ? "transparent" : iconBackground, color: scrolled ? TEXT : "#fff" }}
-              >
-                {/* Same size and color as the moon and the cart (Ico.search is the small gold one of the menu's box) */}
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-                  <circle cx="11" cy="11" r="7.5" />
-                  <line x1="20.5" y1="20.5" x2="16.4" y2="16.4" />
-                </svg>
-              </button>
-              <input
-                ref={(el) => {
-                  if (el && searchOpen && !query) el.focus()
-                }}
-                aria-label="Buscar en el menú"
-                placeholder="Buscar en el menú..."
-                value={query}
-                tabIndex={searchOpen ? 0 : -1}
-                onChange={(e) => setQuery(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Escape") setSearchOpen(false)
-                }}
-                onBlur={() => {
-                  if (!query.trim()) setSearchOpen(false)
-                }}
-                className="bg-transparent text-sm outline-none transition-all duration-300"
-                style={{
-                  width: searchOpen ? "12rem" : 0,
-                  paddingRight: searchOpen ? "1rem" : 0,
-                  color: scrolled ? TEXT : "#fff",
-                }}
-              />
-            </form>
-            )}
-            {onOrder && (
             <button
               onClick={onOrder}
               className="landing-order-button landing-order-button-header hidden sm:inline-flex min-h-11 px-5 py-2.5 rounded-full text-base font-bold cursor-pointer"
