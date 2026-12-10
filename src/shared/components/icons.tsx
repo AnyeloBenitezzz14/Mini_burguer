@@ -1,4 +1,5 @@
 import { C } from "@/shared/styles/theme"
+import preparationIcon from "@/imports/icono-preparado-al-momento.png"
 
 // ── Icons ──────────────────────────────────────────────────────────────────────
 export const Ico = {
@@ -15,6 +16,24 @@ export const Ico = {
       <line x1="3" y1="7" x2="21" y2="7" />
       <line x1="3" y1="12" x2="21" y2="12" />
       <line x1="3" y1="17" x2="21" y2="17" />
+    </svg>
+  ),
+  crown: (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="m3 7 4.5 4L12 4l4.5 7L21 7l-2 11H5L3 7ZM5 21h14" />
+    </svg>
+  ),
+  coins: (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <ellipse cx="9" cy="6" rx="6" ry="3" />
+      <path d="M3 6v8c0 1.7 2.7 3 6 3m6-11v4M3 10c0 1.7 2.7 3 6 3" />
+      <ellipse cx="16" cy="14" rx="5" ry="3" />
+      <path d="M11 14v4c0 1.7 2.2 3 5 3s5-1.3 5-3v-4" />
+    </svg>
+  ),
+  storefront: (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 11v9h16v-9M9 20v-6h6v6M3 8l2-4h14l2 4v2a3 3 0 0 1-4.5 2.6 3 3 0 0 1-4.5 0 3 3 0 0 1-4.5 0A3 3 0 0 1 3 10V8h18" />
     </svg>
   ),
   x: (
@@ -286,29 +305,10 @@ export const Ico = {
     </svg>
   ),
   preparation: (
-    <svg
-      width="18"
-      height="18"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.7"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M4.2 15.2c2.1 3.4 5.1 5.1 8.7 5.1 3.8 0 6.4-1.8 7.7-5.1" />
-      <path d="M2.8 14.6c1.2-1.1 2.7-1.7 4.4-1.7h10.1c1.4 0 2.7.5 3.7 1.4" />
-      <path d="M7.4 12.9c.1-2.1 1.5-3.7 3.5-4.2 1.5-.4 3.1.1 4.1 1.2" />
-      <path d="M13.1 9.3c.7-1.1 1.8-1.7 3.1-1.7" />
-      <path d="M15.3 7.7c1.3-1 3.2-1.4 5.7-.9" />
-      <path d="M16.3 7.2c1.1-.8 2.5-1.2 4.1-1.2" />
-      <path d="M12.2 5.1c-.8 1.1-1 2.2-.7 3.3" />
-      <path d="M10.1 4.2c.7 1.2.9 2.4.6 3.6" />
-      <circle cx="5.2" cy="5.2" r="1.3" />
-      <circle cx="2.8" cy="8.3" r=".8" />
-      <circle cx="8.1" cy="3" r=".8" />
-      <circle cx="11.3" cy="2.1" r=".7" />
-    </svg>
+    <span
+      className="inline-block size-[18px] bg-current"
+      style={{ mask: `url("${preparationIcon}") center / contain no-repeat` }}
+    />
   ),
   cash: (
     <svg

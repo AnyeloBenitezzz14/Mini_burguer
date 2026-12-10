@@ -2,6 +2,7 @@ import AdminProfilePage from "@/features/admin/pages/AdminProfilePage"
 import { saveProfile } from "@/features/profile/services/profile.service"
 import { Ico } from "@/shared/components/icons"
 import { fmt } from "@/shared/utils/format"
+import { isAdminRole } from "@/features/admin/utils/rows"
 import { C } from "@/shared/styles/theme"
 import type { User } from "@/shared/types"
 import { loadLS, saveLS } from "@/shared/utils/storage"
@@ -47,11 +48,13 @@ export default function AdminLayout(adminState: AdminPanelState): ReactNode {
     setSection,
     setShowAdminProfile,
     setSidebarCollapsed,
+    setSidebarHovered,
     setSidebarOpen,
     setTheme,
     setUndoAnul,
     showAdminProfile,
     sidebarCollapsed,
+    sidebarManuallyCollapsed,
     sidebarOpen,
     t,
     toggleStatus,
@@ -61,11 +64,13 @@ export default function AdminLayout(adminState: AdminPanelState): ReactNode {
   } = adminState
   const headerButtonBg = dark ? "#30271C" : "#F1E5CF"
   const headerButtonActiveBg = dark ? "#443524" : "#EAD8B6"
+  const canExpandOnHover = user?.roles ? user.roles.some(isAdminRole) : user?.role === "admin"
 
   return (
     <div
       className="admin-panel flex h-screen overflow-hidden"
       data-theme={dark ? "dark" : "light"}
+      data-section={section}
       // Theme colours for the panel-wide CSS rules (search box, row actions)
       style={{
         background: t.bg,
@@ -84,20 +89,19 @@ export default function AdminLayout(adminState: AdminPanelState): ReactNode {
           onClick={() => setSidebarOpen(false)}
         />
       )}
-      {/* On desktop it keeps the icons' width; the open menu floats over the content */}
-      <div
-        className={`hidden flex-shrink-0 transition-[width] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] lg:block ${
-          sidebarCollapsed ? "w-[72px]" : "w-[208px]"
-        }`}
-      />
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex w-[208px] flex-col overflow-hidden transition-[transform,width,box-shadow] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${
+        onPointerEnter={(event) => {
+          if (canExpandOnHover && event.pointerType === "mouse" && window.matchMedia("(min-width: 1024px)").matches) {
+            setSidebarHovered(true)
+          }
+        }}
+        onPointerLeave={() => setSidebarHovered(false)}
+        className={`fixed inset-y-0 left-0 z-50 flex w-[208px] shrink-0 flex-col overflow-hidden transition-[transform,width,box-shadow] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] lg:static ${
           sidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
         } ${sidebarCollapsed ? "lg:w-[72px]" : ""}`}
         style={{
           background: dark ? t.sidebarBg : `linear-gradient(180deg, ${t.sidebarBg} 0%, #fff 18%, #fff 79%, ${t.sidebarBg} 100%)`,
           borderRight: `1px solid ${t.sidebarBd}`,
-          flexShrink: 0,
         }}
       >
         {/* Called, not mounted: as <SidebarContent /> it was a new component on every render and the menu
@@ -113,10 +117,10 @@ export default function AdminLayout(adminState: AdminPanelState): ReactNode {
           {/* Phones: slides the menu in; desktop: shows or hides the menu's labels */}
           <button
             onClick={() =>
-              window.innerWidth >= 1024 ? setSidebarCollapsed(!sidebarCollapsed) : setSidebarOpen(!sidebarOpen)
+              window.innerWidth >= 1024 ? setSidebarCollapsed(!sidebarManuallyCollapsed) : setSidebarOpen(!sidebarOpen)
             }
-            aria-label={sidebarCollapsed ? "Abrir el menú" : "Cerrar el menú"}
-            title={sidebarCollapsed ? "Abrir el menú" : "Cerrar el menú"}
+            aria-label={sidebarManuallyCollapsed && !sidebarOpen ? "Abrir el menú" : "Cerrar el menú"}
+            title={sidebarManuallyCollapsed && !sidebarOpen ? "Abrir el menú" : "Cerrar el menú"}
             className="p-2 rounded-xl cursor-pointer"
             style={{ color: t.muted, background: t.input }}
           >
@@ -312,10 +316,9 @@ export default function AdminLayout(adminState: AdminPanelState): ReactNode {
             <button
               onClick={onSwitchToClient}
               title="Abrir la tienda como la ven los clientes"
-              className="hidden h-9 items-center gap-2 rounded-xl px-3.5 text-sm font-semibold cursor-pointer sm:flex"
-              style={{ background: `${C.mustard}14`, color: dark ? C.amber : C.mustard, border: `1px solid ${C.mustard}${dark ? "55" : "33"}` }}
+              className="admin-store-button hidden h-9 cursor-pointer items-center gap-2 rounded-full px-3.5 text-sm font-semibold transition-opacity hover:opacity-80 sm:flex"
             >
-              {Ico.globe} Ver tienda
+              {Ico.storefront} Ver tienda
             </button>
             <div className="relative" ref={dropRef}>
               <button

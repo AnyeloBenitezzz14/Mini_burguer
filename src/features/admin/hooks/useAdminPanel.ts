@@ -85,9 +85,9 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
   )
   const [open, setOpen] = useState<string[]>(["ventas-g"])
   const [sidebarOpen, setSidebarOpen] = useState(false)
-  // Desktop: menu with icons only (☰ in the header switches it); remembered in this browser
-  // Starts as icons only; on desktop it opens while the cursor is over it
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(true)
+  const [sidebarManuallyCollapsed, setSidebarCollapsed] = useState(true)
+  const [sidebarHovered, setSidebarHovered] = useState(false)
+  const sidebarCollapsed = sidebarManuallyCollapsed && !sidebarHovered
   const [dashboardIntroDone, setDashboardIntroDone] = useState(false)
   useEffect(() => {
     const timeout = window.setTimeout(() => setDashboardIntroDone(true), 2100)
@@ -4430,7 +4430,7 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
   const TOP = topUnits.map(([name, units]) => ({ name, units, pct: Math.round((units / topUnits[0][1]) * 100) }))
   const KPI = [
     {
-      icon: Ico.cash,
+      icon: Ico.coins,
       label: "Ventas",
       val: fmt(totals.sales),
       badge: change(totals.sales, prevTotals.sales),
@@ -4548,7 +4548,9 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
     sidebarOpen,
     setSidebarOpen,
     sidebarCollapsed,
+    sidebarManuallyCollapsed,
     setSidebarCollapsed,
+    setSidebarHovered,
     dashboardIntroDone,
     setDashboardIntroDone,
     hideOnMini,
