@@ -145,6 +145,7 @@ export default function AdminLayout(adminState: AdminPanelState): ReactNode {
                 aria-label={`Notificaciones, ${unreadNotifications} sin leer`}
                 aria-expanded={notificationsOpen}
                 aria-haspopup="dialog"
+                aria-controls={notificationsOpen ? "admin-notifications" : undefined}
                 onClick={() => {
                   setNotificationsOpen((open) => !open)
                   setProfileOpen(false)
@@ -170,117 +171,109 @@ export default function AdminLayout(adminState: AdminPanelState): ReactNode {
 
               {notificationsOpen && (
                 <div
+                  id="admin-notifications"
                   role="dialog"
-                  aria-label="Notificaciones del administrador"
-                  className="admin-pop fixed left-4 right-4 top-16 z-[60] min-w-0 overflow-hidden rounded-2xl sm:absolute sm:left-auto sm:right-0 sm:top-11 sm:w-[360px]"
-                  style={{
-                    background: t.card,
-                    boxShadow: "0 16px 48px rgba(0,0,0,0.22)",
-                    border: `1px solid ${t.border}`,
-                  }}
+                  aria-labelledby="admin-notifications-title"
+                  className="admin-pop fixed inset-x-3 top-[calc(var(--admin-header-height)+0.5rem)] z-[60] flex max-h-[min(27rem,calc(100dvh-var(--admin-header-height)-1.25rem))] min-w-0 flex-col overflow-hidden rounded-2xl border p-2.5 shadow-xl sm:inset-x-auto sm:right-4 sm:w-[24rem] lg:absolute lg:right-0 lg:top-11"
+                  style={{ background: t.card, borderColor: t.border }}
                 >
-                  <div
-                    className="flex min-w-0 items-center gap-2 px-4 py-3"
-                    style={{ borderBottom: `1px solid ${t.border}` }}
-                  >
-                    <span style={{ color: C.mustard }}>{Ico.bell}</span>
+                  <div className="flex shrink-0 flex-wrap items-center gap-2 border-b px-0.5 pb-2" style={{ borderColor: t.border }}>
+                    <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-lg bg-[color-mix(in_srgb,var(--brand-gold)_20%,transparent)] text-[var(--admin-heading-gold)] [&>svg]:size-4">
+                      {Ico.bell}
+                    </span>
                     <div className="min-w-0 flex-1">
-                      <h2
-                        className="text-sm font-semibold"
-                        style={{ color: t.text }}
-                      >
+                      <h2 id="admin-notifications-title" className="admin-notifications-title text-lg leading-none font-bold">
                         Notificaciones
                       </h2>
-                      <p className="text-[11px]" style={{ color: t.muted }}>
-                        {unreadNotifications > 0
-                          ? `${unreadNotifications} sin leer`
-                          : "Estás al día"}
+                      <p aria-live="polite" className="mt-0.5 flex items-center gap-1.5 text-[0.75rem]" style={{ color: t.muted }}>
+                        {unreadNotifications > 0 && <span aria-hidden="true" className="size-2 rounded-full" style={{ background: C.red }} />}
+                        {unreadNotifications ? `${unreadNotifications} sin leer` : "Estás al día"}
                       </p>
                     </div>
-                    {unreadNotifications > 0 && (
+                    {notifications.length > 0 && (
                       <button
                         type="button"
                         onClick={markAllNotificationsRead}
-                        className="flex flex-shrink-0 items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-semibold cursor-pointer"
-                        style={{
-                          color: C.mustard,
-                          background: `${C.mustard}12`,
-                        }}
+                        disabled={!unreadNotifications}
+                        className="flex min-h-8 shrink-0 cursor-pointer items-center gap-1 px-2 py-1 text-[0.75rem] font-semibold disabled:cursor-default disabled:opacity-50"
+                        style={{ color: "var(--admin-heading-gold)", background: "color-mix(in srgb, var(--brand-gold) 17%, transparent)" }}
                       >
-                        {Ico.check} Marcar leídas
+                        <span aria-hidden="true">{Ico.check}</span>
+                        Marcar todas como leídas
                       </button>
                     )}
                   </div>
 
-                  <div
-                    className="min-w-0 overflow-y-auto"
-                    style={{ maxHeight: "min(420px, 58vh)" }}
-                  >
-                    {notifications.map((notification) => {
-                      const isRead = readNotifications.has(notification.id)
-                      const color =
-                        notification.type === "danger"
-                          ? C.red
-                          : notification.type === "warn"
-                            ? C.mustard
-                            : "#4FC3F7"
-                      return (
-                        <button
-                          key={notification.id}
-                          type="button"
-                          onClick={() => {
-                            markNotificationRead(notification.id)
-                            setSection(notification.target)
-                            setNotificationsOpen(false)
-                          }}
-                          className="flex w-full min-w-0 cursor-pointer items-start gap-3 px-4 py-3 text-left transition-colors"
-                          style={{
-                            background: isRead ? t.card : t.input,
-                            borderBottom: `1px solid ${t.border}`,
-                          }}
-                        >
-                          <span
-                            className="mt-0.5 flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg"
-                            style={{ color, background: `${color}16` }}
-                          >
-                            {Ico.alert}
-                          </span>
-                          <span className="min-w-0 flex-1">
-                            <span className="flex min-w-0 items-start gap-2">
-                              <span
-                                className="min-w-0 flex-1 text-xs font-semibold break-words [overflow-wrap:anywhere]"
-                                style={{ color: t.text }}
+                  <div className="min-h-0 overflow-y-auto overscroll-contain py-2">
+                    {notifications.length ? (
+                      <ul className="grid gap-1.5">
+                        {notifications.map((notification) => {
+                          const isRead = readNotifications.has(notification.id)
+                          const color = notification.type === "danger"
+                            ? (dark ? "#F18577" : "#BD3027")
+                            : notification.type === "warn"
+                              ? "var(--admin-heading-gold)"
+                              : (dark ? "#83CDFA" : "#17648B")
+                          const moduleIcon = notification.target === "pedidos" ? Ico.orders : Ico.package
+
+                          return (
+                            <li key={notification.id} className="min-w-0">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  markNotificationRead(notification.id)
+                                  setSection(notification.target)
+                                  setNotificationsOpen(false)
+                                }}
+                                className="admin-card-button admin-notification-item flex w-full min-w-0 cursor-pointer items-start gap-2 border px-2.5 py-2 text-left focus-visible:outline-offset-[-2px]"
+                                style={{
+                                  background: isRead ? t.card : `color-mix(in srgb, ${color} 5%, ${t.card})`,
+                                  borderColor: isRead ? t.border : `color-mix(in srgb, ${color} 20%, ${t.card})`,
+                                  boxShadow: isRead ? undefined : `inset 3px 0 ${color}`,
+                                }}
                               >
-                                {notification.title}
-                              </span>
-                              {!isRead && (
-                                <span
-                                  className="mt-1 h-2 w-2 flex-shrink-0 rounded-full"
-                                  style={{ background: C.red }}
-                                />
-                              )}
-                            </span>
-                            <span
-                              className="mt-0.5 block text-xs leading-snug break-words [overflow-wrap:anywhere]"
-                              style={{ color: t.muted }}
-                            >
-                              {notification.message}
-                            </span>
-                            <span
-                              className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px]"
-                              style={{ color: t.subtle }}
-                            >
-                              <span>{notification.module}</span>
-                              <span>·</span>
-                              <span>{notification.time}</span>
-                            </span>
-                          </span>
-                        </button>
-                      )
-                    })}
+                                <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-lg [&>svg]:size-[18px]" style={{ color, background: `color-mix(in srgb, ${color} 13%, transparent)` }}>
+                                  {notification.type === "info" ? Ico.info : Ico.alert}
+                                </span>
+                                <span className="min-w-0 flex-1">
+                                  <span className="flex min-w-0 items-start gap-2">
+                                    <span className="min-w-0 flex-1 text-sm leading-tight font-bold [overflow-wrap:anywhere]" style={{ color: t.text }}>
+                                      {notification.title}
+                                    </span>
+                                    {!isRead && (
+                                      <>
+                                        <span className="sr-only">Sin leer</span>
+                                        <span aria-hidden="true" className="mt-1.5 size-2 shrink-0 rounded-full" style={{ background: C.red }} />
+                                      </>
+                                    )}
+                                  </span>
+                                  <span className="mt-0.5 block font-[Outfit] text-[0.8125rem] leading-snug font-normal [overflow-wrap:anywhere]" style={{ color: t.muted }}>
+                                    {notification.message}
+                                  </span>
+                                  <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[0.75rem]" style={{ color: t.muted }}>
+                                    <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--admin-heading-gold)]">
+                                      <span aria-hidden="true" className="[&>svg]:size-3.5">{moduleIcon}</span>
+                                      {notification.module}
+                                    </span>
+                                    {notification.time && (
+                                      <span className="inline-flex items-center gap-1.5 border-l pl-2" style={{ borderColor: t.border }}>
+                                        <span aria-hidden="true" className="[&>svg]:size-3.5">{Ico.clock}</span>
+                                        {notification.time}
+                                      </span>
+                                    )}
+                                  </span>
+                                </span>
+                              </button>
+                            </li>
+                          )
+                        })}
+                      </ul>
+                    ) : (
+                      <p className="px-3 py-6 text-center text-sm" style={{ color: t.muted }}>No tienes notificaciones por ahora.</p>
+                    )}
                   </div>
 
-                  <div className="px-4 py-3" style={{ background: t.cardAlt }}>
+                  <div className="shrink-0 border-t pt-2" style={{ borderColor: t.border }}>
                     <button
                       type="button"
                       onClick={() => {
@@ -290,10 +283,12 @@ export default function AdminLayout(adminState: AdminPanelState): ReactNode {
                           document.getElementById("admin-alerts-section")?.scrollIntoView({ behavior: "smooth", block: "start" })
                         }, 100)
                       }}
-                      className="w-full cursor-pointer text-center text-xs font-semibold"
-                      style={{ color: C.mustard }}
+                      className="flex min-h-9 w-full cursor-pointer items-center justify-center gap-2 px-2.5 py-1.5 text-center text-sm font-bold transition-opacity hover:opacity-85"
+                      style={{ background: "var(--brand-gold-gradient)", color: "var(--brand-gold-ink)" }}
                     >
+                      <span aria-hidden="true">{Ico.dashboard}</span>
                       Ver todas en el Dashboard
+                      <span aria-hidden="true">{Ico.arrowRight}</span>
                     </button>
                   </div>
                 </div>

@@ -136,6 +136,23 @@ body {
   border-radius: 0.75rem;
 }
 
+.admin-panel .admin-notifications-title {
+  color: var(--admin-text) !important;
+}
+
+.admin-panel button.admin-notification-item {
+  border-radius: 1rem;
+  transition: filter 150ms ease;
+}
+
+.admin-notification-item:hover {
+  filter: brightness(0.97);
+}
+
+.admin-panel[data-theme="dark"] .admin-notification-item:hover {
+  filter: brightness(1.12);
+}
+
 .admin-panel .text-xs {
   font-size: 0.875rem !important;
   line-height: 1.4;
