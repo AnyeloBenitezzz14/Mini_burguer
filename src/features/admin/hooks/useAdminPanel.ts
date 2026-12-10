@@ -3936,7 +3936,6 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
       date: currentDateTime.date,
       time: currentDateTime.time,
     })
-    updatedOrder[5] = currentDateTime.time
     updatedOrder[6] = currentDateTime.date
     updatedOrder[7] = currentDateTime.time
     updatedOrder[8] = nextStatus
@@ -4166,7 +4165,7 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
     const now = new Date()
     const realTime = `${now.getHours() % 12 || 12}:${String(now.getMinutes()).padStart(2, "0")}:${String(now.getSeconds()).padStart(2, "0")} ${now.getHours() >= 12 ? "PM" : "AM"}`
     const updatedRow = [...sourceRow]
-    updatedRow[5] = realTime
+    updatedRow[6] = currentDateTime.date
     updatedRow[7] = realTime
     updatedRow[8] = nextStatus
     let history: { status: string; date: string; time: string }[] = []

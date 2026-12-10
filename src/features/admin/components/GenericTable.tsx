@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from "react"
 import { MOD_CFG, PRODUCTION_STATUSES, QUICK_FILTERS, TABLE_FILTERS } from "@/features/admin/config/modules"
-import { isAdminRole, isNaturalSupplier, isProductionEditLocked, isReturnedLoss, isShopOrderRow, isSupplyProductRow, parsePurchaseLines, isSuperAdminRow, supplierDocument, syncIdIndex } from "@/features/admin/utils/rows"
+import { isAdminRole, isNaturalSupplier, isProductionEditLocked, productionTimes, isReturnedLoss, isShopOrderRow, isSupplyProductRow, parsePurchaseLines, isSuperAdminRow, supplierDocument, syncIdIndex } from "@/features/admin/utils/rows"
 import { isSodaName, sodaImage } from "@/features/menu/data/products"
 import SauceIcon from "@/features/menu/components/SauceIcon"
 import FriesIcon from "@/features/menu/components/FriesIcon"
@@ -274,6 +274,8 @@ export default function GenericTable(adminState: AdminPanelState): ReactNode {
       const second = names.length > 2 && names[1].length > 10 ? `${names[1].slice(0, 10).trimEnd()}…` : names[1]
       return `${names[0]} + ${second}${names.length > 2 && !second.endsWith("…") ? "…" : ""}`
     }
+    // Creation time from the history: older rows rewrote [5] at every state change
+    if (section === "produccion" && row && rowCellIndex === 5) return productionTimes(row).created.time || "—"
     // Big orders: the first 2 products with how many extras each carries, then «y N más» (full list in the detail)
     if (section === "produccion" && row && rowCellIndex === 1) {
       try {
