@@ -27,6 +27,7 @@ export default function AdminLayout(adminState: AdminPanelState): ReactNode {
     notificationsOpen,
     notificationsRef,
     onSwitchToClient,
+    onLogout,
     profileOpen,
     readNotifications,
     errorToast,
@@ -382,7 +383,7 @@ export default function AdminLayout(adminState: AdminPanelState): ReactNode {
                   <button
                     onClick={() => {
                       setProfileOpen(false)
-                      onSwitchToClient()
+                      onLogout()
                     }}
                     className="w-full flex items-center gap-2 text-left px-4 py-2.5 text-xs cursor-pointer"
                     style={{ color: C.red }}

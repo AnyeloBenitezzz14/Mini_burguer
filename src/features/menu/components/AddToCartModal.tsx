@@ -180,8 +180,9 @@ export default function AddToCartModal({
   const TEXT = dark ? "#F4EEDC" : "#1A1714"
   const MUTED = dark ? "rgba(244,238,220,0.5)" : "rgba(30,30,30,0.5)"
   const BORDER = dark ? "rgba(244,238,220,0.08)" : "rgba(30,30,30,0.08)"
-  const limitedSauces = product.cat === "hamburguesas" && deliveryMethod === "domicilio"
-  const showSauceLimit = () => void appAlert("Elige hasta cuatro salsas por hamburguesa en pedidos a domicilio.", "Salsas de la hamburguesa")
+  const limitedSauces = product.cat === "hamburguesas"
+  const sauceLimitReached = limitedSauces && selSauces.length >= DELIVERY_BURGER_SAUCE_LIMIT
+  const showSauceLimit = () => void appAlert(`Puedes elegir hasta ${DELIVERY_BURGER_SAUCE_LIMIT} salsas por hamburguesa. Quita una para elegir otra.`, "Salsas de la hamburguesa")
   const toggleSauce = (sauce: string) => {
     if (selSauces.includes(sauce)) {
       setSelSauces((selected) => selected.filter((item) => item !== sauce))
@@ -199,24 +200,60 @@ export default function AddToCartModal({
   const availableAdditions = isMegaGourmet
     ? ADDITIONS.filter((addition) => !["queso", "tocineta"].includes(normalizeName(addition.name)))
     : ADDITIONS
-  // Each unit of the line carries these additions: never more in total than what was bought
-  const addMax = (addition: { name: string; stock?: number; soldOut?: boolean }, lineQty = qty) => {
-    if (addition.soldOut) return 0
-    if (addition.stock == null) return 99
-    const reserved = cart.reduce((total, item) =>
-      total + item.qty * ((item.name === addition.name ? 1 : 0) +
-        (item.additions?.filter((extra) => extra.name === addition.name).reduce((sum, extra) => sum + extra.qty, 0) ?? 0)), 0)
-    return Math.max(0, Math.floor((addition.stock - reserved) / Math.max(1, lineQty)))
+  type Stocked = { name: string; stock?: number; soldOut?: boolean }
+  // What's already in the cart (alone or as an extra of another line) is no longer available
+  const inCart = (name: string) => cart.reduce((total, item) =>
+    total + item.qty * ((item.name === name ? 1 : 0) +
+      (item.additions?.filter((extra) => extra.name === name).reduce((sum, extra) => sum + extra.qty, 0) ?? 0)), 0)
+  // Each unit of the line carries these extras: never more in total than what was bought
+  const addMax = (extra: Stocked, lineQty = qty) => {
+    if (extra.soldOut) return 0
+    if (extra.stock == null) return 99
+    return Math.max(0, Math.floor((extra.stock - inCart(extra.name)) / Math.max(1, lineQty)))
   }
-  const showAdditionLimit = (addition: (typeof ADDITIONS)[number]) => {
-    if (addition.stock == null) return
-    void appAlert(`Solo hay ${addition.stock} ${addition.stock === 1 ? "unidad" : "unidades"} de esta adición (${addition.name}).`, "Stock de la adición")
+  // A soda of one size, named as it goes in the cart
+  const sodaExtra = (flavor: string, size: (typeof BEVERAGE_SIZES)[number]): Stocked => {
+    const info = sodaInfo(flavor, size.label)
+    return { name: `Gaseosa ${flavor} (${size.label})`, stock: info?.stock ?? undefined, soldOut: !!info?.agotada }
+  }
+  // «Solo tenemos 3 unidades de Queso» when the customer asks for more than there is
+  const showStockLimit = (extra: Stocked, kind: "adición" | "bebida", lineQty = qty) => {
+    if (extra.stock == null && !extra.soldOut) return
+    const reserved = inCart(extra.name)
+    const left = extra.soldOut ? 0 : Math.max(0, (extra.stock ?? 0) - reserved)
+    const units = (n: number) => `${n} ${n === 1 ? "unidad" : "unidades"}`
+    const message = left <= 0
+      ? `Ya no tenemos ${extra.name} disponible${reserved ? ` (las ${units(reserved)} que quedaban están en tu carrito)` : ""}.`
+      : `Solo tenemos ${units(left)} de ${extra.name}${reserved ? ` (sin contar las ${reserved} de tu carrito)` : ""}.` +
+        (lineQty > 1 ? ` Como llevas ${lineQty}, puedes agregar hasta ${addMax(extra, lineQty)} a cada uno.` : "")
+    void appAlert(message, kind === "bebida" ? "Stock de la bebida" : "Stock de la adición")
+  }
+  // One combo per unit of the product: are there fries for all of them? (its stock = combos it can still make)
+  const comboFits = (lineQty = qty) => FRIES_COMBO.stock == null || addMax({ name: FRIES_COMBO.name, stock: FRIES_COMBO.stock }, lineQty) >= 1
+  const showComboLimit = (lineQty = qty) => {
+    const reserved = inCart(FRIES_COMBO.name)
+    const left = Math.max(0, (FRIES_COMBO.stock ?? 0) - reserved)
+    void appAlert(left <= 0
+      ? `Por ahora no nos quedan papas para el combo${reserved ? " (las que había ya están en tu carrito)" : ""}. Puedes pedir el producto sin combo.`
+      : `Por ahora solo podemos preparar ${left} ${left === 1 ? "combo" : "combos"} con papas${reserved ? " (sin contar los de tu carrito)" : ""} y llevas ${lineQty}. Baja la cantidad o pide el producto sin combo.`,
+      "Combo con papas")
+  }
+  // The first addition or drink picked beyond its stock (for `lineQty` units of the product), with its alert
+  const overStock = (lineQty = qty) => {
+    if (hasFriesCombo && !comboFits(lineQty)) return () => showComboLimit(lineQty)
+    const picked = (key: string, extra: Stocked) => extra.stock != null && !extra.soldOut && (addQtys[key] || 0) > addMax(extra, lineQty)
+    const addition = availableAdditions.find((a) => picked(a.name, a))
+    const drink = otherDrinks.find((d) => picked(d.name, d)) ??
+      BEVERAGES.flatMap((flavor) => BEVERAGE_SIZES.map((size) => [`Gaseosa ${flavor} ${size.id}`, sodaExtra(flavor, size)] as const))
+        .find(([key, extra]) => picked(key, extra))?.[1]
+    const extra = addition ?? drink
+    return extra && (() => showStockLimit(extra, addition ? "adición" : "bebida", lineQty))
   }
   const changeQuantity = (next: number) => {
-    const exceeded = availableAdditions.find((a) => a.stock != null && (addQtys[a.name] || 0) > addMax(a, next))
-    if (exceeded) {
+    const alert = overStock(next)
+    if (alert) {
       setQtyDraft(null)
-      showAdditionLimit(exceeded)
+      alert()
       return
     }
     setQty(next)
@@ -225,7 +262,10 @@ export default function AddToCartModal({
     (s, a) => s + (addQtys[a.name] || 0) * a.price,
     0,
   )
-  const offersFriesCombo = FRIES_COMBO_CATEGORIES.has(product.cat)
+  const offersFriesCombo = FRIES_COMBO_CATEGORIES.has(product.cat) && FRIES_COMBO.available
+  // Deactivated in the panel: still shown, greyed out and not selectable
+  const comboOff = FRIES_COMBO_CATEGORIES.has(product.cat) && !FRIES_COMBO.available && !!FRIES_COMBO.inactive
+  const comboSoldOut = FRIES_COMBO.stock != null && FRIES_COMBO.stock - inCart(FRIES_COMBO.name) <= 0
   const hasFriesCombo = offersFriesCombo && addQtys[FRIES_COMBO.name] === 1
   const friesComboTotal = hasFriesCombo ? FRIES_COMBO.price : 0
   const otherDrinks = MENU_EXTRAS.filter((item) => item.cat === "bebidas" && !SODA_RE.test(item.name) && (!item.soldOut || isHitDrink(item.name)))
@@ -281,9 +321,9 @@ export default function AddToCartModal({
       showSauceLimit()
       return false
     }
-    const exceeded = availableAdditions.find((a) => (addQtys[a.name] || 0) > addMax(a))
-    if (exceeded) {
-      showAdditionLimit(exceeded)
+    const alert = overStock()
+    if (alert) {
+      alert()
       return false
     }
     if ((isHit || selectedOtherDrinks.some((drink) => isHitDrink(drink.name))) && !hitFlavor) {
@@ -314,14 +354,11 @@ export default function AddToCartModal({
         (size) => (addQtys[`Gaseosa ${flavor} ${size.id}`] || 0) > 0,
       ).map((size) => ({
         name: `Gaseosa ${flavor} (${size.label})`,
-        qty: Math.min(
-          addQtys[`Gaseosa ${flavor} ${size.id}`],
-          Math.floor((sodaInfo(flavor, size.label)?.stock ?? Infinity) / Math.max(1, qty)),
-        ),
+        qty: Math.min(addQtys[`Gaseosa ${flavor} ${size.id}`], addMax(sodaExtra(flavor, size))),
         price: sodaPrice(flavor, size),
       })).filter((b) => b.qty > 0),
     )
-    if (hasFriesCombo) adds.push(FRIES_COMBO)
+    if (hasFriesCombo) adds.push({ name: FRIES_COMBO.name, qty: 1, price: FRIES_COMBO.price })
     const note = offersToppings ? `Adición: ${selectedTopping}` : isHit ? `Sabor: ${hitFlavor}` : undefined
     onAdd(orderProduct, qty, selSauces, [...adds, ...beverages], note)
     close()
@@ -593,22 +630,38 @@ export default function AddToCartModal({
                 </select>
               </div>
             )}
-            {offersFriesCombo && (
-              <label className="flex cursor-pointer items-center gap-3 border-t px-5 py-4 text-sm font-bold sm:px-6" style={{ borderColor: BORDER, color: TEXT }}>
+            {(offersFriesCombo || comboOff) && (
+              <label className={`flex items-center gap-3 border-t px-5 py-4 text-sm font-bold sm:px-6 ${comboOff ? "cursor-not-allowed" : "cursor-pointer"}`} style={{ borderColor: BORDER, color: TEXT, opacity: comboOff ? 0.45 : 1, filter: comboOff ? "grayscale(1)" : undefined }}>
                 <input
                   type="checkbox"
+                  disabled={comboOff}
                   checked={hasFriesCombo}
-                  onChange={(event) => setAdd(FRIES_COMBO.name, Number(event.target.checked))}
+                  onChange={(event) => {
+                    if (event.target.checked && !comboFits()) return showComboLimit()
+                    setAdd(FRIES_COMBO.name, Number(event.target.checked))
+                  }}
                   className="size-4"
                   style={{ accentColor: C.mustard }}
                 />
-                <span className="flex flex-1 items-center gap-1.5">
-                  {FRIES_COMBO.name}
-                  <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5 shrink-0 text-[#B48700]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M7 10 6.5 5M10.5 9V3m3 6V2m3 8 1-5M5 11c4 4 10 4 14 0l-2.5 10h-9Z" />
-                  </svg>
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span className="flex items-center gap-1.5">
+                    {FRIES_COMBO.name}
+                    <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5 shrink-0 text-[#B48700]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M7 10 6.5 5M10.5 9V3m3 6V2m3 8 1-5M5 11c4 4 10 4 14 0l-2.5 10h-9Z" />
+                    </svg>
+                  </span>
+                  <span className="text-xs font-normal" style={{ color: MUTED }}>
+                    {FRIES_COMBO.desc} Una porción por cada {product.name}.
+                    {comboOff ? (
+                      <span className="font-semibold"> No disponible por ahora.</span>
+                    ) : comboSoldOut ? (
+                      <span className="font-semibold" style={{ color: C.red }}> Agotado por ahora.</span>
+                    ) : FRIES_COMBO.stock != null && FRIES_COMBO.stock - inCart(FRIES_COMBO.name) <= 10 && (
+                      <span className="font-semibold"> Quedan {FRIES_COMBO.stock - inCart(FRIES_COMBO.name)}.</span>
+                    )}
+                  </span>
                 </span>
-                <span style={{ color: C.mustard }}>+{fmt(FRIES_COMBO.price)} por unidad</span>
+                <span className="shrink-0" style={{ color: C.mustard }}>+{fmt(FRIES_COMBO.price)} c/u</span>
               </label>
             )}
             {megaGourmet && megaGourmetWithToppings && hasToppingOption && (
@@ -674,8 +727,15 @@ export default function AddToCartModal({
             )}
 
             {!isMenuExtra && (
-              <Section id="sec-sauces" icon={<span aria-hidden="true" className="block size-6" style={{ backgroundColor: openSecs.has("sec-sauces") ? "#FDE047" : "#AE8000", mask: `url("${sauceSectionIcon}") center / contain no-repeat` }} />} title="Salsas" hint={`${SAUCES.length} opciones · elige las que quieras, son gratis`} summary={selSauces.length ? selSauces.join(", ") : undefined} count={selSauces.length ? String(selSauces.length) : undefined}>
-                <button
+              <Section id="sec-sauces" icon={<span aria-hidden="true" className="block size-6" style={{ backgroundColor: openSecs.has("sec-sauces") ? "#FDE047" : "#AE8000", mask: `url("${sauceSectionIcon}") center / contain no-repeat` }} />} title="Salsas" hint={limitedSauces ? `Elige hasta ${DELIVERY_BURGER_SAUCE_LIMIT} salsas · son gratis` : `${SAUCES.length} opciones · elige las que quieras, son gratis`} summary={selSauces.length ? selSauces.join(", ") : undefined} count={selSauces.length ? (limitedSauces ? `${selSauces.length}/${DELIVERY_BURGER_SAUCE_LIMIT}` : String(selSauces.length)) : undefined}>
+                {limitedSauces && (
+                  <p role="status" className="mb-2 text-xs font-semibold" style={{ color: sauceLimitReached ? C.mustard : MUTED }}>
+                    {sauceLimitReached
+                      ? `Ya elegiste ${DELIVERY_BURGER_SAUCE_LIMIT} salsas, el máximo por hamburguesa. Quita una para cambiarla.`
+                      : `Llevas ${selSauces.length} de ${DELIVERY_BURGER_SAUCE_LIMIT} salsas.`}
+                  </p>
+                )}
+                {!limitedSauces && <button
                   type="button"
                   onClick={() => setSelSauces(selSauces.length === SAUCES.length ? [] : [...SAUCES])}
                   aria-pressed={selSauces.length === SAUCES.length}
@@ -683,7 +743,7 @@ export default function AddToCartModal({
                   style={{ border: `1.5px solid ${C.mustard}`, background: selSauces.length === SAUCES.length ? C.mustard : "transparent", color: selSauces.length === SAUCES.length ? "#fff" : C.mustard }}
                 >
                   {selSauces.length === SAUCES.length ? "Quitar todas" : "Elegir todas las salsas"}
-                </button>
+                </button>}
                 <div role="group" aria-label="Salsas" className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
                   {SAUCES.map((s) => {
                     const on = selSauces.includes(s)
@@ -694,8 +754,11 @@ export default function AddToCartModal({
                         type="button"
                         onClick={() => toggleSauce(s)}
                         aria-pressed={on}
+                        aria-disabled={!on && sauceLimitReached}
                         className="flex min-w-0 cursor-pointer items-center gap-2 rounded-full py-2 pl-2.5 pr-3 text-left text-sm font-semibold transition-all duration-150 hover:-translate-y-px active:scale-95"
                         style={{
+                          // With 4 picked the rest look off (a tap explains why)
+                          opacity: !on && sauceLimitReached ? 0.45 : 1,
                           border: `1.5px solid ${on ? C.mustard : BORDER}`,
                           background: on ? C.mustard : SOFT,
                           color: on ? "#fff" : TEXT,
@@ -748,12 +811,14 @@ export default function AddToCartModal({
                   {availableAdditions.map((a) => {
                     const q = addQtys[a.name] || 0
                     const soldOut = a.stock != null && a.stock <= 0
+                    const off = !!a.inactive
                     const photo = ADDITION_PHOTOS.get(normalizeName(a.name))
                     return (
                       <div
                         key={a.name}
+                        aria-disabled={off || undefined}
                         className="flex min-w-0 items-center justify-between gap-2 rounded-xl py-1.5 pl-3 pr-1.5 transition-colors"
-                        style={{ border: `1.5px solid ${q ? C.mustard : BORDER}`, background: q ? `${C.mustard}12` : SOFT, opacity: soldOut ? 0.6 : 1 }}
+                        style={{ border: `1.5px solid ${q && !off ? C.mustard : BORDER}`, background: q && !off ? `${C.mustard}12` : SOFT, opacity: off ? 0.45 : soldOut ? 0.6 : 1, filter: off ? "grayscale(1)" : undefined }}
                       >
                         <div className="flex min-w-0 flex-1 flex-col">
                           {/* Tap the name: its picture and description in a small window */}
@@ -774,14 +839,16 @@ export default function AddToCartModal({
                           </span>
                           <span className="text-xs font-bold leading-tight" style={{ color: C.mustard }}>
                             +{fmt(a.price)}
-                            {soldOut ? (
+                            {off ? (
+                              <span className="font-semibold" style={{ color: MUTED }}> · no disponible</span>
+                            ) : soldOut ? (
                               <span className="font-semibold" style={{ color: MUTED }}> · agotada</span>
                             ) : a.stock != null && a.stock <= 10 && (
                               <span className="font-semibold" style={{ color: MUTED }}> · quedan {a.stock}</span>
                             )}
                           </span>
                         </div>
-                        <QtyStepper value={q} onChange={(n) => setAdd(a.name, n)} max={addMax(a)} disabledPlus={soldOut} onLimit={a.stock == null ? undefined : () => showAdditionLimit(a)} label={a.name} color={C.mustard} text={TEXT} />
+                        <QtyStepper value={q} onChange={(n) => setAdd(a.name, off ? Math.min(n, q) : n)} max={off ? 0 : addMax(a)} disabledPlus={soldOut || off} onLimit={a.stock == null || off ? undefined : () => showStockLimit(a, "adición")} label={a.name} color={C.mustard} text={TEXT} />
                       </div>
                     )
                   })}
@@ -802,7 +869,7 @@ export default function AddToCartModal({
                           <span className="text-xs font-bold" style={{ color: C.mustard }}>+{fmt(drink.price)}{drink.soldOut && " · Agotado"}</span>
                           {isHitDrink(drink.name) && !drink.soldOut && renderHitFlavor()}
                         </div>
-                        <QtyStepper value={Math.min(addQtys[drink.name] || 0, addMax(drink))} onChange={(n) => setAdd(drink.name, n)} max={addMax(drink)} disabledPlus={drink.soldOut} label={drink.name} color={C.mustard} text={TEXT} />
+                        <QtyStepper value={Math.min(addQtys[drink.name] || 0, addMax(drink))} onChange={(n) => setAdd(drink.name, n)} max={addMax(drink)} disabledPlus={drink.soldOut} onLimit={drink.stock == null ? undefined : () => showStockLimit(drink, "bebida")} label={drink.name} color={C.mustard} text={TEXT} />
                       </div>
                     ))}
                   </div>
@@ -875,7 +942,8 @@ export default function AddToCartModal({
                               text={TEXT}
                               disabledPlus={soldOut}
                               // Each unit of the line carries these sodas: never more in total than the stock
-                              max={info?.stock != null ? Math.floor(info.stock / Math.max(1, qty)) : 99}
+                              max={addMax(sodaExtra(flavor, size))}
+                              onLimit={info?.stock == null ? undefined : () => showStockLimit(sodaExtra(flavor, size), "bebida")}
                             />
                             </div>
                           </div>
@@ -972,13 +1040,15 @@ export default function AddToCartModal({
                   <span className="flex-shrink-0 text-base font-bold text-[#FDE047]">+{fmt(a.price)}</span>
                 </div>
                 <p className="mt-1.5 text-sm text-white/80">{additionDescription(a.name)}</p>
-                {soldOut ? (
+                {a.inactive ? (
+                  <p className="mt-2 text-xs font-semibold text-white/80">No disponible por ahora</p>
+                ) : soldOut ? (
                   <p className="mt-2 text-xs font-semibold text-red-200">Agotada por ahora</p>
                 ) : a.stock != null && a.stock <= 10 ? (
                   <p className="mt-2 text-xs font-semibold text-white/80">Quedan {a.stock}</p>
                 ) : null}
                 <div className="mt-4 flex items-center justify-between gap-3">
-                  <QtyStepper value={q} onChange={(n) => setAdd(a.name, n)} max={addMax(a)} disabledPlus={soldOut} label={a.name} color="#FDE047" text="#fff" />
+                  <QtyStepper value={q} onChange={(n) => setAdd(a.name, a.inactive ? Math.min(n, q) : n)} max={a.inactive ? 0 : addMax(a)} disabledPlus={soldOut || !!a.inactive} onLimit={a.stock == null || a.inactive ? undefined : () => showStockLimit(a, "adición")} label={a.name} color="#FDE047" text="#fff" />
                   <button
                     type="button"
                     onClick={() => setInfoAddition(null)}

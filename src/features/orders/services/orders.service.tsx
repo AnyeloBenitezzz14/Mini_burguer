@@ -26,12 +26,18 @@ export const remoteProof = (orderId: string, index: number, hash?: string) =>
   `pedido:${orderDbId(orderId)}:${index}${hash ? `:${hash}` : ""}`
 export const isRemoteProof = (src: string) => REMOTE_PROOF.test(src)
 const proofImages = new Map<string, Promise<string>>()
+// Only an image the browser can open: a bad one (cut off, a PDF) fails here instead of showing a broken icon
+const openable = (src: string) => {
+  const img = new Image()
+  img.src = src
+  return img.decode().then(() => src)
+}
 export const loadProofImage = (ref: string) => {
   const match = REMOTE_PROOF.exec(ref)
-  if (!match) return Promise.resolve(ref)
+  if (!match) return openable(ref)
   let image = proofImages.get(ref)
   if (!image) {
-    image = api<{ imagen: string }>(`/pedidos/${match[1]}/comprobantes/${match[2]}`).then((r) => r.imagen)
+    image = api<{ imagen: string }>(`/pedidos/${match[1]}/comprobantes/${match[2]}`).then((r) => openable(r.imagen))
     // A failed one is asked again next time
     image.catch(() => proofImages.delete(ref))
     proofImages.set(ref, image)

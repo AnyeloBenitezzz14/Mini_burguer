@@ -16,7 +16,6 @@ import { addCartItem } from "@/features/checkout/utils/cart"
 import { ABOUT_ICONS, aboutIcon } from "@/features/landing/utils/aboutIcons"
 import AddToCartModal from "@/features/menu/components/AddToCartModal"
 import ProductCatalog from "@/features/menu/components/ProductCatalog"
-import ReviewsCarousel from "@/features/landing/components/ReviewsCarousel"
 import SiteFooter from "@/features/landing/components/SiteFooter"
 import SiteHeader from "@/shared/components/SiteHeader"
 import { Ico } from "@/shared/components/icons"
@@ -162,7 +161,7 @@ export default function LandingPage({
           }}
         />
         <div className="relative z-10 max-w-7xl mx-auto px-5 sm:px-8 w-full pt-20 pb-16">
-          <div className="max-w-[28rem]">
+          <div className="max-w-[36rem]">
             <div
               className="landing-enter landing-enter-1 inline-flex items-center gap-2 mb-5 text-base font-semibold"
               style={{ color: "var(--landing-gold)" }}
@@ -175,7 +174,7 @@ export default function LandingPage({
               style={{
                 fontFamily: '"Alfa Slab One", Rockwell, Georgia, serif',
                 fontWeight: 400,
-                fontSize: "clamp(2.25rem,5vw,4.5rem)",
+                fontSize: "clamp(2.75rem,6.5vw,5.5rem)",
                 lineHeight: 1.08,
                 color: "#FAF3E0",
                 letterSpacing: "0.015em",
@@ -566,8 +565,6 @@ export default function LandingPage({
               </div>
             ))}
           </div>
-          {/* Reseñas: before the team */}
-          <ReviewsCarousel dark={dark} />
           {/* Equipo */}
           <h3
             className="landing-display-title font-black text-xl mb-5"

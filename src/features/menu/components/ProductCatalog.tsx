@@ -44,6 +44,7 @@ export default function ProductCatalog({
 }) {
   const [activeCat, setActiveCat] = useState("todos")
   const [search, setSearch] = useState("")
+  const [priceOrder, setPriceOrder] = useState<"" | "asc" | "desc">("")
   const [pg, setPg] = useState(0)
   // Rechecked every minute so the "Tienda cerrada" notice appears and goes away by itself
   const [now, setNow] = useState(() => new Date())
@@ -127,7 +128,8 @@ export default function ProductCatalog({
   }
   orderProducts("arepa-rellena", ["arepa sencilla", "arepa gourmet", "arepa especial", "arepa desmechada"])
   orderProducts("perras", ["perra pequena", "super perra", "gran perra"])
-  const showCategoryPreview = activeCat === "todos" && !search
+  if (priceOrder) sortedProducts.sort((a, b) => (priceOrder === "asc" ? a.price - b.price : b.price - a.price))
+  const showCategoryPreview = activeCat === "todos" && !search && !priceOrder
   const representatives = new Map<Product["cat"], Product>()
   if (showCategoryPreview) {
     for (const product of sortedProducts) {
@@ -149,6 +151,18 @@ export default function ProductCatalog({
     ? orderedProducts.slice(pg * pageSize, (pg + 1) * pageSize)
     : orderedProducts
   const visiblePages = visiblePaginationPages(pg, totalPages)
+  // Search typed in the header's magnifier
+  useEffect(() => {
+    const onSearch = (e: Event) => {
+      setSearch(String((e as CustomEvent).detail ?? ""))
+      setActiveCat("todos")
+      setPriceOrder("")
+      setPg(0)
+      topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
+    }
+    window.addEventListener("menu-search", onSearch)
+    return () => window.removeEventListener("menu-search", onSearch)
+  }, [])
   const switchCat = (id: string) => {
     setActiveCat(id)
     setPg(0)
@@ -159,7 +173,7 @@ export default function ProductCatalog({
       <div
         ref={categoriesRef}
         data-menu-categories-visible={categoriesVisible}
-        className={`-mx-1 flex flex-wrap gap-x-2 gap-y-3 border-b px-1 pt-2 sm:gap-x-3 ${compact ? "mb-3" : "mb-6"}`}
+        className={`-mx-1 flex flex-wrap justify-center gap-x-2 gap-y-3 border-b px-1 pt-2 sm:gap-x-3 ${compact ? "mb-3" : "mb-6"}`}
         style={{ borderColor: BORDER }}
         role="tablist"
         aria-label="Categorías del menú"
@@ -262,10 +276,11 @@ export default function ProductCatalog({
           )}
         </div>
       )}
-      {/* Search in catalog */}
+      {/* Search in catalog, with a price filter beside it */}
+      <div className={`mx-auto flex w-full max-w-3xl flex-col gap-2 sm:flex-row sm:items-center ${compact ? "mb-3" : "mb-5"}`}>
       <div
         data-menu-search-theme={dark ? "dark" : undefined}
-        className={`menu-search-control flex w-full items-center gap-2 rounded-full px-3 ${compact ? "mb-3 py-2" : "mb-5 py-2.5"} sm:max-w-md`}
+        className={`menu-search-control flex w-full min-w-0 flex-1 items-center gap-2 rounded-full px-3 ${compact ? "py-2" : "py-2.5"}`}
         style={{
           background: dark ? "#211D17" : "#fff",
           border: `1.5px solid ${dark ? "#80652F" : gold}`,
@@ -295,6 +310,21 @@ export default function ProductCatalog({
             ×
           </button>
         )}
+      </div>
+      <select
+        aria-label="Ordenar por precio"
+        value={priceOrder}
+        onChange={(e) => {
+          setPriceOrder(e.target.value as typeof priceOrder)
+          setPg(0)
+        }}
+        className={`flex-shrink-0 cursor-pointer rounded-full px-4 text-sm outline-none ${compact ? "py-2" : "py-2.5"}`}
+        style={{ background: dark ? "#211D17" : "#fff", border: `1.5px solid ${dark ? "#80652F" : gold}`, color: dark ? TEXT : C.dark }}
+      >
+        <option value="">Recomendados</option>
+        <option value="asc">Menor precio</option>
+        <option value="desc">Mayor precio</option>
+      </select>
       </div>
       {/* Count */}
       <p className={`${compact ? "mb-2 text-xs" : "mb-4 text-sm"}`} style={{ color: MUTED }}>
