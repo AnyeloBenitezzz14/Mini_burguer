@@ -3536,7 +3536,7 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
   const setOrderPayment = async (orderIndex: number, status: string, paidAtShop = false) => {
     const order = rows.pedidos?.[orderIndex]
     if (!order || (!paidAtShop && nextPaymentStatus(String(order[8] || "Pendiente"), String(order[5] ?? "")) !== status)) return
-    if (status === "Pagado" && collectedAtDoor(order) && !paidAtShop && !canCollectAtDoor) {
+    if (status === "Pagado" && collectedAtDoor(order) && !paidAtShop && !courierOrAdmin) {
       notifyError(doorDeliveryMessage)
       return
     }
@@ -3595,8 +3595,8 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
   const unpaidDeliveryMessage = "El pedido no se ha cancelado del todo. Actualiza el estado del pago a «Pagado» antes de marcarlo como «Entregado»."
   // The user is a courier (DOMICILIARIO): the one who collects cash on delivery and hands the order over
   const isCourier = !!user?.roles?.includes("DOMICILIARIO")
-  // Cash on delivery: the courier collects it, and the admin may also mark it «Pagado» (the server checks the same)
-  const canCollectAtDoor = isCourier || !!user?.roles?.some(isAdminRole)
+  // Home delivery: the courier collects and delivers it; the admin may also mark it «Pagado» and «Entregado»
+  const courierOrAdmin = isCourier || !!user?.roles?.some(isAdminRole)
   const isHomeDelivery = (order?: Row) => {
     const shop = loadOrders().find((o) => o.id === String(order?.[0]))
     return shop ? shop.tipoEntrega === "domicilio" : String(order?.[3] ?? "") === "Domicilio"
@@ -3610,7 +3610,7 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
   }
   const doorDeliveryMessage = "Este pedido lo entrega y lo cobra el domiciliario: él lo deja «Pagado» y «Entregado» al recibir el dinero."
   // To an address only the courier marks it «Entregado» (pickup or at the shop: the admin does)
-  const courierDeliversMessage = "Este pedido es a domicilio: lo marca «Entregado» el domiciliario cuando se lo entrega al cliente."
+  const courierDeliversMessage = "Este pedido es a domicilio: lo marca «Entregado» el domiciliario (o el administrador) cuando se lo entrega al cliente."
   // What's left to collect when it's handed over
   const amountDue = (order?: Row) => {
     const status = String(order?.[8] || "Pendiente")
@@ -3672,7 +3672,7 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
     const order = rows.pedidos?.[orderIndex]
     if (!order) return
     const orderId = String(order[0])
-    if (status === "Entregado" && order[7] !== status && isHomeDelivery(order) && !isCourier) {
+    if (status === "Entregado" && order[7] !== status && isHomeDelivery(order) && !courierOrAdmin) {
       notifyError(courierDeliversMessage)
       return
     }
@@ -4129,7 +4129,7 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
     if (String(sourceRow[8]) === nextStatus) return true
     const linkedOrderIndex = (rows.pedidos || []).findIndex((order) => String(order[0]) === String(sourceRow[15] ?? ""))
     const linkedOrder = rows.pedidos?.[linkedOrderIndex]
-    if (nextStatus === "Entregado" && linkedOrder && linkedOrder[7] !== "Entregado" && isHomeDelivery(linkedOrder) && !isCourier) {
+    if (nextStatus === "Entregado" && linkedOrder && linkedOrder[7] !== "Entregado" && isHomeDelivery(linkedOrder) && !courierOrAdmin) {
       notifyError(`${String(linkedOrder[0])}: ${courierDeliversMessage}`)
       return false
     }
@@ -4867,7 +4867,7 @@ export function useAdminPanel({ onSwitchToClient, onLogout, user }: {
     toggleStatus,
     approveOrderForProduction,
     isCourier,
-    canCollectAtDoor,
+    courierOrAdmin,
     isHomeDelivery,
     collectedAtDoor,
     amountDue,
