@@ -37,6 +37,7 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
     anulled,
     approveOrderForProduction,
     isCourier,
+    courierOrAdmin,
     isHomeDelivery,
     collectedAtDoor,
     amountDue,
@@ -6648,9 +6649,9 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
                 <div className="grid gap-2.5 sm:grid-cols-2">
               {(() => {
                 const current = String(row?.[8] || "Pendiente")
-                // Cash on delivery to an address: «Pagado» is the courier's (or «Pagó en el local», below)
+                // Cash on delivery to an address: «Pagado» is the courier's or the admin's (or «Pagó en el local», below)
                 const natural = nextPaymentStatus(current, String(row?.[5] ?? ""))
-                const next = natural === "Pagado" && collectedAtDoor(row) && !isCourier ? null : natural
+                const next = natural === "Pagado" && collectedAtDoor(row) && !courierOrAdmin ? null : natural
                 return (
                   <label className="flex flex-col gap-1.5 text-xs font-semibold" style={{ color: t.text }}>
                     Estado de pago
@@ -6689,8 +6690,8 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
                       const at = flow.indexOf(current)
                       const final = ["Entregado", "Cancelado"].includes(current)
                       return [...new Set([current, ...flow, "Cancelado"])].filter(Boolean).map((status) => {
-                        // To an address «Entregado» is the courier's (pickup or at the shop: the admin's)
-                        const courierOnly = status === "Entregado" && status !== current && isHomeDelivery(row) && !isCourier
+                        // To an address «Entregado» is the courier's or the admin's
+                        const courierOnly = status === "Entregado" && status !== current && isHomeDelivery(row) && !courierOrAdmin
                         const passed = status !== current && (final || courierOnly || (status !== "Cancelado" && flow.indexOf(status) < at))
                         return (
                           <option key={status} value={status} disabled={passed} style={passed ? { color: "#9a958c" } : undefined}>
@@ -6706,9 +6707,9 @@ export default function CRUDModal(adminState: AdminPanelState, inline = false): 
                 <p className="mt-1.5 text-[11px]" style={{ color: t.muted }}>
                   {String(row?.[8]) === "Pagado"
                     ? "Pagado: la venta ya quedó registrada."
-                    : collectedAtDoor(row) && !isCourier
-                      ? "Se paga al recibirlo: el domiciliario lo cobra y lo deja «Pagado» y «Entregado»."
-                      : isHomeDelivery(row) && !isCourier && String(row?.[7]) !== "Entregado"
+                    : collectedAtDoor(row) && !courierOrAdmin
+                      ? "Se paga al recibirlo: el domiciliario o el administrador lo deja «Pagado» y «Entregado»."
+                      : isHomeDelivery(row) && !courierOrAdmin && String(row?.[7]) !== "Entregado"
                         ? "Es a domicilio: lo marca «Entregado» el domiciliario cuando se lo entrega al cliente."
                       : "Los estados solo avanzan; al pasar el pago a «Pagado» se crea la venta."}
                   {" "}Su orden de producción y su venta van en el mismo estado{loadOrders().some((order) => order.id === row?.[0]) ? ", y el cliente lo ve en su pedido" : ""}.
